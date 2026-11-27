@@ -1,7 +1,12 @@
 name: CI
 
 on:
+  # skill-tests の changed-paths は向き先との差分で判定し、check は head の commit に付く。
+  # 別の向き先で skip した check が main の必須 check を満たさないよう、必須にしている
+  # main（ruleset main-protection の対象）1 本に絞る。
   pull_request:
+    branches: [main]
+  # main は常に全体を実行する（changed-paths は pull_request 以外で run=true を返す）
   push:
     branches: [main]
 
@@ -18,6 +23,8 @@ jobs:
   # --------------------------------------------------
   # 各 skills/<name>/SKILL.md の frontmatter (name / description / user-invocable)、
   # name とディレクトリ名の一致、skills-lock.json の JSON 妥当性を bash で検証する。
+  # skill-tests の skip 対象（skills-lock.json・.claude/skills の symlink）を検査するので、
+  # changed-paths による skip は入れず常に実行する。
   structure:
     name: Skill structure check
     runs-on: ubuntu-latest
@@ -44,6 +51,11 @@ jobs:
   # 対象: skills/setup-firebase-hosting/tests/version-pin.test.mjs（Issue
   # #393）・key-deletion-authority.test.mjs（Issue #3）等。手動実行前提
   # だったこれらのテストを CI で恒久実行する。
+  #
+  # PR の変更が skip-globs だけのとき（vendored スキルの日次同期 PR など）は
+  # Fandhe-AI/actions の changed-paths でテストの step を skip する。job は skip せず
+  # 成功で終わるので、必須 check の Skill tests は毎回報告される。main への push は
+  # 常に全体を実行する。判定できないときも全体実行に倒れる。
   skill-tests:
     # 表示名は ruleset main-protection の required context に束縛されている。
     # 変えるときは ruleset の required_status_checks も同じ名前へ置き換える
@@ -61,9 +73,31 @@ jobs:
         # actions/checkout v5.0.1
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
         with:
+          # changed-paths はテストマージコミットの両親を読む（1 では毎回全体実行）
+          fetch-depth: 2
           persist-credentials: false
 
+      # checkout の直後、PR のコードを動かす step より前に置く。continue-on-error を付けない。
+      # skip-globs はテストが読まないパス（skills/*/tests は各スキルの配下だけを読む）。
+      # .claude/** は .claude/skills の symlink を覆うのに要る。スキルの実体は skills/ の
+      # パスで判定されるので、skills/ の変更は常に実行される。.github/** は組み込みで常時実行。
+      - name: Detect changed paths
+        id: paths
+        uses: Fandhe-AI/actions/changed-paths@latest
+        with:
+          skip-globs: |
+            .agents/**
+            .claude/**
+            skills-lock.json
+            CLAUDE.md
+            AGENTS.md
+          always-run-globs: |
+            .claude/hooks/**
+            .claude/settings*.json
+
       - name: Run node:test
+        # 必ず != 'false' で判定する（output が欠けたときに skip させない）
+        if: steps.paths.outputs.run != 'false'
         # `shopt -s failglob` で skills/*/tests/**/*.test.mjs が1件もマッチしない場合に
         # シェルを即座にエラー終了させる。failglob なしだとグロブがマッチしない場合
         # 展開されずリテラル文字列のまま node --test に渡り、node は該当ファイルを
@@ -83,8 +117,8 @@ jobs:
         # ResourceWarning はファイルの閉じ忘れの回帰ガード（Issue #144）。
         # 1 件もマッチしない場合・tests 直下以外の test_*.py（discover されない）
         # はいずれも失敗にする（fail-closed）。setup-python は使わず runner 同梱の
-        # python3 を使う。
-        if: ${{ !cancelled() }}
+        # python3 を使う。changed-paths の判定は node:test と同じ。
+        if: ${{ !cancelled() && steps.paths.outputs.run != 'false' }}
         run: |
           set -u
           shopt -s failglob

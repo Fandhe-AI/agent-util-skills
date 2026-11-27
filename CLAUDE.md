@@ -95,7 +95,7 @@ skills-lock.json                      -- vendored スキルの source・skillPat
   settings.json                       -- SessionStart hook（リマインダー）・PostToolUse hook（.sh 編集時 shellcheck）
 .github/
   workflows/
-    ci.yml                            -- スキル構造検証（structure）+ skill-tests（node:test と Python unittest）+ lint-docs
+    ci.yml                            -- スキル構造検証（structure）+ skill-tests（node:test と Python unittest。PR の変更が .agents/・.claude/・skills-lock.json・CLAUDE.md・AGENTS.md だけなら changed-paths で step を skip、main への push は常に全体実行）+ lint-docs
     ai-review.yml                     -- ai-review（provider: codex）による PR レビュー（Fandhe-AI/actions を @latest で呼び出す wrapper）
     update-external.yml               -- vendored スキルの日次同期（Fandhe-AI/actions の update-external.yml wrapper）
   scripts/

@@ -23,6 +23,14 @@ paths:
 - `ci.yml` の `structure` / `skill-tests` は GitHub ホステッドの `ubuntu-latest` で動く。
   `skill-tests` は runner 同梱の Node で `node --test` を、同梱の Python 3 で
   `unittest discover` を実行するだけで、依存のインストールもルートの lockfile も無い。
+- `skill-tests` は `Fandhe-AI/actions/changed-paths` で、PR の変更が skip-globs
+  （`.agents/**`・`.claude/**`・`skills-lock.json`・`CLAUDE.md`・`AGENTS.md`。
+  `.claude/hooks/**`・`.claude/settings*.json` は常時実行）だけのときにテストの step を skip する。
+  job は成功で終わり、必須 check は毎回報告される。main への push・判定できないとき・
+  symlink の追加や削除（スキルを足す PR など）は全体を実行する。テストが skip-globs のパスを
+  読むようにするときは、同じ PR で skip-globs から外す。`structure` と `lint-docs` は常に実行する。
+- 必須 check の ruleset は strict（最新の base への追従）を必須にしていないため、base が進んだ後も
+  古い PR の skip した結果で必須 check を満たす。その場合の検出は main への push の全体実行で行う。
 - 呼び出している `Fandhe-AI/actions` の reusable workflow（`lint-docs.yml` / `ai-review.yml` /
   `update-external.yml`）も、確認時点（`Fandhe-AI/actions@3a41f93`）ではキャッシュを使っていない。
   `@latest` 参照のため変わり得る。
