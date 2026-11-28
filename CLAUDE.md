@@ -98,6 +98,7 @@ skills-lock.json                      -- vendored スキルの source・skillPat
     ci.yml                            -- スキル構造検証（structure）+ skill-tests（node:test と Python unittest。PR の変更が .agents/・.claude/・skills-lock.json・CLAUDE.md・AGENTS.md だけなら changed-paths で step を skip、main への push は常に全体実行）+ lint-docs
     ai-review.yml                     -- ai-review（provider: codex）による PR レビュー（Fandhe-AI/actions を @latest で呼び出す wrapper）
     update-external.yml               -- vendored スキルの日次同期（Fandhe-AI/actions の update-external.yml wrapper）
+    main-red-notify.yml               -- main の CI が赤で終わったら Issue で知らせる（workflow_run。Fandhe-AI/actions の main-red-issue を @latest で呼び出す）
   scripts/
     check-skill-structure.sh          -- SKILL.md frontmatter（name/description/user-invocable）・skills-lock.json 検証
 docs/
