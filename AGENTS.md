@@ -115,14 +115,16 @@ Fandhe-AI/actions の reusable workflow を `@latest` で呼び出す wrapper）
 - **CI・ワークフローの改変（P1）**: reusable workflow・actions の SHA 固定を緩める変更（ただし
   下記「Fandhe-AI/actions の参照方式」に該当するものを除く）、`permissions` の拡大、
   `.github/scripts/check-skill-structure.sh` の検証弱体化
-- **PR での `skill-tests` の step 省略の例外（P1 の対象外・2026-11-28・オーナー判断。組織の CI 方針
-  Fandhe-AI/actions#227）**: `ci.yml` の `skill-tests` ジョブで、PR の変更が skip-globs
+- **PR での `skill-tests` の step 省略の範囲（2026-11-28・オーナー判断。組織の CI 方針
+  Fandhe-AI/actions#227）**: 現行の `ci.yml` は、`skill-tests` ジョブで PR の変更が skip-globs
   （`.agents/**`・`.claude/**`・`skills-lock.json`・`CLAUDE.md`・`AGENTS.md`）だけのときに限り、
   `Fandhe-AI/actions/changed-paths@latest` の `run=false` で `Run node:test` と `Run Python unittest` の
-  step を省く。ジョブは成功で終え、必須 check の `Skill tests` は毎回報告される。次の条件を保つ。
-  skip-globs の追加・`always-run-globs`（`.claude/hooks/**`・`.claude/settings*.json`）の削除・
-  `if: steps.paths.outputs.run != 'false'` を `== 'true'` 等へ変える・省く step を上の 2 つ以外へ広げる変更は
-  この例外に当たらず、従来どおり P1 とする。
+  step を省く。ジョブは成功で終え、必須 check の `Skill tests` は毎回報告される。省いた step が読むのは
+  `skills/**` だけで、テストの中身と集合は変えないため、下の条件をすべて保つこの形に限り、上の
+  「CI・ワークフローの改変」の検証の後退に当たらない。この範囲を広げる変更（skip-globs の追加・
+  `always-run-globs`〔`.claude/hooks/**`・`.claude/settings*.json`〕の削除・
+  `if: steps.paths.outputs.run != 'false'` を `== 'true'` 等へ変える・省く step を上の 2 つ以外へ広げる）は、
+  従来どおり P1 とする。テストの skip・ignore・アサーションの弱体化は、この節の対象外で従来どおり扱う。
   - 省くのは PR だけ。main への push・`workflow_dispatch` は `changed-paths` が `run=true` を返し全体を実行する。
     main の失敗は revert を含めて直ちに是正する
   - 差分を判定できないとき（差分の取得失敗・作業ツリーの汚れ・symlink の追加や削除・不正な glob 等）は
