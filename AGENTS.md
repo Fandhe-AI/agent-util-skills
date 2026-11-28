@@ -115,6 +115,29 @@ Fandhe-AI/actions の reusable workflow を `@latest` で呼び出す wrapper）
 - **CI・ワークフローの改変（P1）**: reusable workflow・actions の SHA 固定を緩める変更（ただし
   下記「Fandhe-AI/actions の参照方式」に該当するものを除く）、`permissions` の拡大、
   `.github/scripts/check-skill-structure.sh` の検証弱体化
+- **PR での `skill-tests` の step 省略の例外（P1 の対象外・2026-11-28・オーナー判断。組織の CI 方針
+  Fandhe-AI/actions#227）**: `ci.yml` の `skill-tests` ジョブで、PR の変更が skip-globs
+  （`.agents/**`・`.claude/**`・`skills-lock.json`・`CLAUDE.md`・`AGENTS.md`）だけのときに限り、
+  `Fandhe-AI/actions/changed-paths@latest` の `run=false` で `Run node:test` と `Run Python unittest` の
+  step を省く。ジョブは成功で終え、必須 check の `Skill tests` は毎回報告される。次の条件を保つ。
+  skip-globs の追加・`always-run-globs`（`.claude/hooks/**`・`.claude/settings*.json`）の削除・
+  `if: steps.paths.outputs.run != 'false'` を `== 'true'` 等へ変える・省く step を上の 2 つ以外へ広げる変更は
+  この例外に当たらず、従来どおり P1 とする。
+  - 省くのは PR だけ。main への push・`workflow_dispatch` は `changed-paths` が `run=true` を返し全体を実行する。
+    main の失敗は revert を含めて直ちに是正する
+  - 差分を判定できないとき（差分の取得失敗・作業ツリーの汚れ・symlink の追加や削除・不正な glob 等）は
+    `changed-paths` が全体実行に倒す。消費側は必ず `!= 'false'` で判定する
+  - `.github/**`（CI 定義・検証スクリプト）は `changed-paths` の組み込みで常に実行する。`skills/**`
+    （テスト本体・テストが読むスクリプト）は skip-globs に含めない。このリポにルートの依存ロックファイル・
+    ツールチェーン定義・チェックサム定義はない
+  - `skills-lock.json` は Agent Skill の lock であり、テストの依存の lock ではない。`skills/*/tests` は各スキルの
+    配下だけを読み、`.agents/`・`.claude/`・`skills-lock.json` を検査しない（vendored スキルと symlink・
+    lock の JSON 妥当性の検査は、常に実行する `structure` ジョブ〔`check-skill-structure.sh`〕が担う）。
+    テストが skip-globs のパスを読むようにするときは、同じ PR で skip-globs から外す
+  - `structure`・`lint-docs`（`commitlint` を含む）・`ai-review` は PR でも省かない。チェックサム検証・署名・
+    権限の判定、シンボル検査、SHA 固定検査、シークレット・fork 経路に関する検査は弱めない
+  - skip した step の検査項目は、同じ PR の中で別の検査へ置き換えない。置き換える PR には、置き換え前の
+    job 名と検査項目の一覧を示す
 
 ## 2. 構造・アーキテクチャの観点
 
