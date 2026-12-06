@@ -10,10 +10,9 @@
 #   3. プロジェクトへ Firebase を追加し、Hosting サイトを作成する
 #   4. CI 用サービスアカウントを作り、Hosting デプロイに必要な最小ロールを付与する
 #   5. サービスアカウント鍵を発行し、GitHub Secret へ登録して手元から消す
-#      （発行した鍵 ID を専用 SA の description（GCP 側の記録）へ記録し、
-#      登録成功後に「記録にある旧鍵」だけを削除して世代交代する。記録に
-#      無い鍵は本スクリプト発行と検証できないため削除せず一覧表示に留める。
-#      無効化したい場合は ROTATE_EXISTING_KEYS=false を指定する）
+#      （世代交代で削除するのは専用 SA の description に記録した旧鍵だけ。
+#      記録に無い鍵は削除せず一覧表示に留める。詳細は (5) のコメント。
+#      無効化は ROTATE_EXISTING_KEYS=false）
 #   6. .firebaserc を生成する
 #
 # ## 意図的にやらないこと
@@ -63,7 +62,7 @@ SA_ID="${SA_ID:-github-actions-hosting}"
 SECRET_NAME="FIREBASE_SERVICE_ACCOUNT"
 
 # 安全弁: 書き換え忘れのまま実行すると、意図しない GCP プロジェクトを
-# 新規作成してしまう（実際にやらかしたので必ず先頭で止める）。
+# 新規作成してしまうため、必ず先頭で止める。
 case "${PROJECT_ID}${SITE_ID}${GITHUB_REPO}" in
   *__*)
     echo "error: スクリプト冒頭のプレースホルダを実際の値へ書き換えてください。" >&2

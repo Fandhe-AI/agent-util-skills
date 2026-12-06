@@ -250,7 +250,7 @@ const selOf = (o = {}) => ({ runner_type: '', repo: '', plan: 3000, ...o })
 
 test('利用ゼロの単月は取得済み・プラン指定・絞り込みなしならプラン全量を残量にする', () => {
   assert.equal(paintRemaining([], selOf(), '2026-11', covFull, true), '3000 分')
-  // 行がある月は従来どおり枠消費を引く（区分不明がなければ 3000 - 500）。
+  // 行がある月は枠消費を引く（区分不明がなければ 3000 - 500）。
   const row = { key: U.keyOf(['2026-10', '*', '*']), quota_minutes: 500, unknown_minutes: 0, paid_minutes: 0 }
   assert.equal(paintRemaining([row], selOf(), '2026-10', covFull, true), '2500 分')
 })
@@ -459,7 +459,7 @@ test('ページ側の配線: render は annotate の結果で注意欄・推定�
   }
 })
 
-// ---- 含有枠の消費の確度（#209）: 下限（「以上」）か概算（「（概算）」）か ----
+// ---- 含有枠の消費の確度: 下限（「以上」）か概算（「（概算）」）か ----
 // 既定モード（--assume-current-visibility なし）の billing: 非有料分はすべて unknown で quota は構造上 0。
 const defaultModeBilling = [
   { day: '2026-10-01', repo: 'priv-api', visibility: 'unknown', runner_type: 'linux', charge_class: 'paid', minutes: 100, quota_minutes: 0, billable_minutes: 100, gross_usd: 0.8, net_usd: 0.8 },
@@ -631,7 +631,7 @@ test('ページ側の配線: 確度は描画より前に確定し、凡例・ツ
   for (const body of [legendFn, chartFn]) assert.doesNotMatch(body, /以上/)
 })
 
-// ---- 推定の予算と打ち切り数（#219） ----
+// ---- 推定の予算と打ち切り数 ----
 const countRows = [
   mrow('jobs', 'estimate_budget_runs', '15'), mrow('jobs', 'estimate_zero_groups', '2'), mrow('jobs', 'estimate_zero_runs', '330')
 ]

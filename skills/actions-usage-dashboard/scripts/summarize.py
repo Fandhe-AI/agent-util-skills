@@ -12,13 +12,13 @@
   対象月が取得期間外の取得元は 0 ではなく「不明」として扱う。列名や区分を変える
   ときは両 fetch スクリプトと揃える。
 
-Dependabot の区分: fetch_billing.py --usage-csv だけが dependabot_free を出す（含有枠を消費しない無料分、Issue #228）。
+Dependabot の区分: fetch_billing.py --usage-csv だけが dependabot_free を出す（含有枠を消費しない無料分）。
   内訳には出すが、分類済みの根拠（is_classified）にも移行候補（candidates）にも数えない。
 
 プランの含有分: PLAN_INCLUDED_MINUTES が唯一の定義。--plan 未指定時だけ
   gh api orgs/<org> でプラン名を取り、取れなければ「不明」と警告して続行する。
   プラン名は API 由来の非信頼文字列のため、出力前に safe() で無害化する（テキスト・JSON 共通）。
-  group_by.top[].key と candidates.top[].repo は JSON では制御文字の置換だけを行い切り詰めない（一意性を保つため、#170）。
+  group_by.top[].key と candidates.top[].repo は JSON では制御文字の置換だけを行い切り詰めない（一意性を保つため）。
 
 helper の共有: FetchError / gh_api / nonneg_num / safe / CTRL_RE / MAX_NAME_LEN / ORG_RE / MONTH_RE / DAY_RE / MAX_ROWS_BYTES は
   _common.py から import する（定義は 1 か所。build_dashboard.py の複製との一致は tests/test_build_dashboard.py が検査）。
@@ -70,7 +70,7 @@ EST_COUNT_KEYS = ("budget_runs", "zero_groups", "zero_runs")
 
 
 def strip_ctrl(s):
-    """JSON の集計キー用に、制御文字（C0・DEL・C1）だけを ? へ置換する。切り詰めない（Issue #170）。
+    """JSON の集計キー用に、制御文字（C0・DEL・C1）だけを ? へ置換する。切り詰めない。
 
     json.dumps は DEL・C1 を生で出すため、端末へ出す経路で制御シーケンス注入になる。safe() と同じ
     CTRL_RE・置換文字を使う。切り詰めると先頭が同じ別リポジトリが同一文字列になり JSON を読む側が
@@ -312,7 +312,7 @@ def group_top(rows, key, top):
     ordered = sorted(acc.items(), key=lambda kv: (-kv[1][0], kv[0]))
     return {"key": key,
             # 無害化は出力時だけ。集計・並び順は生キーのため、制御文字の位置だけが違う 2 キーは
-            # 合算されず、同じ表示文字列のエントリが別々に出得る（#170）。
+            # 合算されず、同じ表示文字列のエントリが別々に出得る。
             "top": [{"key": strip_ctrl(k), "minutes": _r(v[0]), "net_usd": _r(v[1])} for k, v in ordered[:top]],
             "others": max(len(ordered) - top, 0)}
 
@@ -341,7 +341,7 @@ def candidates(month_rows, all_rows, top):
     rest = sorted([x for x in live if x[1]["paid"] <= 0],
                   key=lambda x: (-x[1]["quota"], -x[1]["inc"], x[0]))
     ordered = paid + rest
-    # repo は出力時だけ無害化する。last の引き当ては生キーのまま（#170）。
+    # repo は出力時だけ無害化する。last の引き当ては生キーのまま。
     return {"top": [{"repo": strip_ctrl(repo), "paid_minutes": _r(a["paid"]), "net_usd": _r(a["usd"]),
                      "included_minutes": _r(a["inc"]), "quota_minutes": _r(a["quota"]),
                      "last_used": last.get(repo)} for repo, a in ordered[:top]],
@@ -397,7 +397,7 @@ def build_summary(org, rows, sources, month, plan, plan_warning, group_by, top, 
     return {
         "schema_version": SCHEMA_VERSION, "org": org, "month": month,
         # JSON でも DEL・C1 は生で出る（json.dumps は C0 しかエスケープしない）ため、
-        # テキストと同じ safe() 規則で無害化する（Issue #159）。None は null のまま残す
+        # テキストと同じ safe() 規則で無害化する。None は null のまま残す
         "plan": {"name": None if plan is None else safe(plan), "included_minutes": inc_min},
         "breakdown": bd, "group_by": group_top(mrows, group_by, top),
         "candidates": candidates(mrows, rows, top), "coverage": coverage, "warnings": warnings,

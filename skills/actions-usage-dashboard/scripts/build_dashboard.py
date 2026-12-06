@@ -33,14 +33,13 @@
   ページは変わらないため、opt-in の経路として持つ。store には作成時の files/index.html が必ずあり
   版なしの set は拒否されるので、2 段目では --template-if-version <N> を必須にして、他所の変更を
   黙って上書きしない（--add-dataset と同じく「版が無ければ新規」とは推測せず fail-closed）。
-  指定しない更新の batch は従来と変わらない。
   更新では billing の rows を省いて jobs だけを渡せる（作成は billing 必須のまま）。
   --add-dataset jobs は jobs_meta も新規（op: set）にする。billing_meta / jobs_meta の単独指定は、
   meta なしで作られた既存ダッシュボードの移行用。受け付ける id は固定の 4 つだけで、任意の dataset や
   任意の JSON を store へ送る経路は持たない（meta は検証済みの rows 文書から作るものに限る。詳細は SKILL.md）。
 
 使用量 CSV 由来の billing rows（input: usage_csv）を --update で載せ、--refresh-template が無いときは、
-  雛形の差し替えを促す案内を 1 行出す（失敗にはしない。Issue #228）。
+  雛形の差し替えを促す案内を 1 行出す（失敗にはしない）。
 
 雛形だけの差し替え（--update --refresh-template --template-only）は rows を伴わない 1 段の経路で、
   files/index.html の op: set 1 件（if_version 付き）だけの batch.json と index.json を書く。
@@ -105,7 +104,7 @@ BILLING_DESC_CSV = ("fetch_billing.py が請求画面の使用量 CSV から作�
 # 雛形の readSel() が読むキーと揃える。
 DEFAULT_PARAMS = {"group_by": "charge_class", "include_free": True, "period": "latest",
                   "runner_type": None, "repo": None}
-# 雛形はスキル同梱の 1 ファイルに固定する。任意パスを読む引数は持たない（Issue #145 L-4）。
+# 雛形はスキル同梱の 1 ファイルに固定する。任意パスを読む引数は持たない。
 TEMPLATE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                              "..", "templates", "dashboard", "index.html")
 
@@ -530,7 +529,7 @@ def run(a):
 
     if a.update and not a.refresh_template and any(e.get("usage_csv") for e in entries):
         # 古い雛形は dependabot_free を知らず区分不明と表示する。store 上の雛形の版は分からず、
-        # 差し替え済みのページのデータ更新を止めたくないため、失敗にはせず案内だけを出す（Issue #228）。
+        # 差し替え済みのページのデータ更新を止めたくないため、失敗にはせず案内だけを出す。
         print("案内: 使用量 CSV 由来の rows は Dependabot の分（dependabot_free）を含み得る。"
               "既存ページの雛形が古いと区分不明と表示するため、--refresh-template で雛形を差し替える。")
     os.makedirs(out_dir, exist_ok=True)

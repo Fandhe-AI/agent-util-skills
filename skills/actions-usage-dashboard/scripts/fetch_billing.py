@@ -30,9 +30,9 @@
 
 入力の 2 経路:
   既定は billing usage API。API の明細には起動した利用者もワークフローも無く、Dependabot の分を
-  見分けられないため、含有枠の消費は請求画面より上振れする（Issue #221）。
+  見分けられないため、含有枠の消費は請求画面より上振れする。
   --usage-csv に請求画面からダウンロードした「詳細」の使用量 CSV を渡すと、workflow_path から
-  Dependabot の更新ジョブを判定して dependabot_free に分ける（Issue #228）。公式文書は
+  Dependabot の更新ジョブを判定して dependabot_free に分ける。公式文書は
   Dependabot ジョブ（更新ジョブ・graph job）を含有分に数えないと書く
   （https://docs.github.com/en/billing/reference/billing-reports ・
   https://docs.github.com/en/billing/concepts/product-billing/github-actions）。Dependabot の PR が
@@ -86,7 +86,7 @@ RUNNER_TYPE_RULES = (
 NUM_COLS = ("minutes", "quota_minutes", "billable_minutes", "gross_usd", "discount_usd", "net_usd")
 SUMMARY_MONTHS_MAX = 12
 # 取得期間の上限（月数）。同系エンドポイント（usage/summary 等）の公式記載「過去 24 か月のみ」に合わせた値。
-# usage 本体のページ（https://docs.github.com/en/rest/billing/usage ）に保持期間の記載は無く未確認（2026-10-24）。`--since 0001-01` のような入力で gh を大量に呼ばないための多層防御。
+# usage 本体のページ（https://docs.github.com/en/rest/billing/usage ）に保持期間の記載は無く未確認。`--since 0001-01` のような入力で gh を大量に呼ばないための多層防御。
 MAX_MONTHS = 24
 # 使用量 CSV の上限。詳細レポートは 1 日あたり大量の行を持ち、31 日分でも数十 MB になり得る。
 # 全行をメモリへ載せるため、巨大ファイルを渡された場合に止める多層防御（実データの大きさは未確認）。
