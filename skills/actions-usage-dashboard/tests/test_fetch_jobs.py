@@ -183,7 +183,7 @@ class Pure(unittest.TestCase):
         self.assertEqual(selfh, 4)  # 重複 id は 1 件、0 分の job も数える
 
     def test_aggregate_counts_unfinished_selfhosted(self):
-        # #227: agg に載らない未完了・時刻不正のセルフホスト job も self_hosted に数える
+        # agg に載らない未完了・時刻不正のセルフホスト job も self_hosted に数える
         jobs = [job(1, ["self-hosted"], "g", "2026-10-09T23:00:00+00:00", 0, status="in_progress"),
                 job(2, ["ubuntu-latest"], "GitHub Actions", "2026-10-09T23:00:00+00:00", 3),
                 job(2, ["ubuntu-latest"], "GitHub Actions", "2026-10-09T23:00:00+00:00", 3)]
@@ -217,7 +217,7 @@ class Pure(unittest.TestCase):
 
 
 class EstimatePure(unittest.TestCase):
-    """抜き取り推定モードの純粋関数（Issue #197）。"""
+    """抜き取り推定モードの純粋関数。"""
 
     def test_spread_sample(self):
         items = [("2026-01-%02dT00:00:00Z" % d, d) for d in range(1, 11)]
@@ -304,7 +304,7 @@ def _ent(minutes, jobs=None):
 
 
 class EstimateAllocation(unittest.TestCase):
-    """2 段階の抜き取り配分（Issue #205）。本番の plan_samples / pilot_samples / allocate_samples を使う。"""
+    """2 段階の抜き取り配分。本番の plan_samples / pilot_samples / allocate_samples を使う。"""
 
     def test_pilot_samples(self):
         for n, k, want in ((1, 3, 1), (5, 3, 3), (5, 2, 2), (5, 1, 1), (2, 5, 2), (9, 5, 3)):
@@ -316,7 +316,7 @@ class EstimateAllocation(unittest.TestCase):
         self.assertEqual(g[("r", 1)]["pilot"], g[("r", 1)]["sample"])
 
     def test_record_selfhosted_outside_pilot_blocks_cut(self):
-        # #227 受入基準: 試し取り 3 run とも 0 分でも、記録上セルフホストの job がある組は打ち切らない
+        # 試し取り 3 run とも 0 分でも、記録上セルフホストの job がある組は打ち切らない
         k = 4
         _l, g = _mk_groups({("a", 1): 20}, k)
         ids = sorted(g[("a", 1)]["pilot"])
@@ -510,7 +510,7 @@ class EstimateAllocation(unittest.TestCase):
 
 
     def test_ends_zero_middle_positive_not_cut(self):
-        """Issue #218: 両端 0 分・中間 > 0 分の組を 0 分として打ち切らない。3 run とも 0 分の組は打ち切る。"""
+        """両端 0 分・中間 > 0 分の組を 0 分として打ち切らない。3 run とも 0 分の組は打ち切る。"""
         for k in (4, 5):
             listed, g = _mk_groups({("mid", 1): 20, ("zero", 1): 20}, k)
             cache = {}
@@ -863,7 +863,7 @@ class Cli(unittest.TestCase):
         self.assertEqual(len(self.api_calls()), 4 + 1)
 
     def bad_minutes_bodies(self):
-        """agg[].minutes の不正値（bool・文字列・欠損・None・NaN・inf・巨大な整数）。受理集合は nonneg_num と同一（Issue #182）。"""
+        """agg[].minutes の不正値（bool・文字列・欠損・None・NaN・inf・巨大な整数）。受理集合は nonneg_num と同一。"""
         def body(agg_item):
             return json.dumps({"schema_version": 1, "org": ORG, "runs": {"1": {
                 "repo": "pub-site", "attempt": 1, "created_at": "",
@@ -1014,7 +1014,7 @@ class Cli(unittest.TestCase):
         specs = [c for c in self.runs_list_calls() if "Z..20" in c]
         self.assertGreaterEqual(len(specs), 2)
         self.assertIn("run: 一覧 1100 ", r.stdout)
-        # 日全体の範囲（二分する内部ノード）は 1 ページ目で打ち切る。旧実装は 10 ページ取っていた
+        # 日全体の範囲（二分する内部ノード）は 1 ページ目で打ち切る
         nxt = (datetime.fromisoformat(D0).date() + timedelta(days=1)).isoformat()
         root = [c for c in self.runs_list_calls()
                 if "created=%sT00:00:00Z..%sT00:00:00Z" % (D0, nxt) in c]
@@ -1189,7 +1189,7 @@ class Cli(unittest.TestCase):
 
 
 class EstimateCli(unittest.TestCase):
-    """推定モードの E2E（Issue #197）。Cli の setUp と helper だけを借り、Cli のテストは再実行しない。"""
+    """推定モードの E2E。Cli の setUp と helper だけを借り、Cli のテストは再実行しない。"""
 
     setUp = Cli.setUp
     tearDown = Cli.tearDown
@@ -1329,7 +1329,7 @@ class EstimateCli(unittest.TestCase):
         return cfg
 
     def test_allocation_jobs_calls_bounded_and_zero_cut(self):
-        # Issue #205: 0 分の組は試し取りの 3 run（先頭・中央・末尾）で打ち切り、浮いた分を run 数の多い組へ回す
+        # 0 分の組は試し取りの 3 run（先頭・中央・末尾）で打ち切り、浮いた分を run 数の多い組へ回す
         self.cfg = self.make_alloc_cfg()
         self.write_cfg()
         r = self.run_cli(["--estimate", "--sample-runs", "4"])
@@ -1354,7 +1354,7 @@ class EstimateCli(unittest.TestCase):
         self.assertFalse(any("alloc-repo" in w for w in doc["warnings"]))
 
     def test_ends_hosted_middle_selfhosted_not_cut(self):
-        """Issue #218: 両端と中央の試し取りに 0 分でない run があれば、打ち切らずセルフホスト分を出す。"""
+        """両端と中央の試し取りに 0 分でない run があれば、打ち切らずセルフホスト分を出す。"""
         cfg = self.make_alloc_cfg()
         wf, n = 4, 20
         self.ids[wf] = []
@@ -1384,7 +1384,7 @@ class EstimateCli(unittest.TestCase):
         self.assertFalse(any("alloc-repo" in w for w in doc["warnings"]))
 
     def test_recorded_selfhosted_outside_pilot_not_cut(self):
-        """Issue #227: 試し取りが 0 分でも、全件取得で残した job 件数の記録がセルフホストを示す組は打ち切らない。"""
+        """試し取りが 0 分でも、全件取得で残した job 件数の記録がセルフホストを示す組は打ち切らない。"""
         cfg = self.make_alloc_cfg()
         wf, n = 4, 20
         pilot = {0, 10, 19}
@@ -1549,7 +1549,7 @@ class GhApiRetryTest(unittest.TestCase):
 
 
 class SharedCommonTest(unittest.TestCase):
-    """helper の定義が scripts/_common.py の 1 か所であることを固定する（Issue #141）。"""
+    """helper の定義が scripts/_common.py の 1 か所であることを固定する。"""
 
     def test_helpers_are_shared_with_common(self):
         import _common

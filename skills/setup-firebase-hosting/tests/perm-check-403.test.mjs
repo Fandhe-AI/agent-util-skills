@@ -1,18 +1,17 @@
-// perm-check-403.test.mjs — Issue #4 P1 の回帰テスト（静的整合 + 挙動）。
+// perm-check-403.test.mjs — 403 時の権限不足診断の回帰テスト（静的整合 + 挙動）。
 //
 // ## 検証する不変条件
 //
-// 上流 PR（agent-cli-skills#63）の codex レビューで P1 指摘された論点:
-// `addFirebase` が 403 を返した際、`testIamPermissions` が SKILL.md 記載の
-// 必要 4 権限のうち 1 つ（`required_perm=`、単数）しか検査しておらず、他
-// 3 権限の不足を見落とし得た。本リポジトリの bootstrap-firebase.sh は
-// `required_perms=`（複数）へ改め、4 権限すべてを検査して不足を列挙する。
+// `addFirebase` が 403 を返した際、`testIamPermissions` で SKILL.md 記載の
+// 必要 4 権限のうち 1 つだけを検査すると、他 3 権限の不足を見落とし得る。
+// bootstrap-firebase.sh は `required_perms=`（複数）で 4 権限すべてを検査して
+// 不足を列挙する。
 //
 // 本テストが固定化する不変条件は次の 2 点:
 //
 //   1. （静的整合）script の required_perms と SKILL.md 記載の必要権限
-//      リストが過不足なく一致する。旧実装の単数変数名（`required_perm=`）
-//      が再導入されていないこと。
+//      リストが過不足なく一致する。単数変数名（`required_perm=`）が
+//      存在しないこと。
 //   2. （挙動）403 時、testIamPermissions の実測結果に応じてメッセージが
 //      正しく出し分けられる（不足権限をすべて列挙する／全権限あれば
 //      規約未承諾の案内に倒す／確認コマンド自体の失敗は原因不明として扱う）。

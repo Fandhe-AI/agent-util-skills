@@ -3,8 +3,8 @@
 役割と境界:
   fetch_billing.py / fetch_jobs.py / summarize.py が共有する GH_TIMEOUT / ORG_RE / MONTH_RE /
   DAY_RE / ISO_RE / MAX_ROWS_BYTES / MAX_NAME_LEN / CTRL_RE / safe / nonneg_num / FetchError / gh_api /
-  atomic_write_json / parse_concatenated_json をここに集約する。以前は各スクリプトが同じ
-  実装を複製しており、片方だけ直して乖離する恐れがあった。標準ライブラリだけで動く。
+  atomic_write_json / parse_concatenated_json をここに集約する（複製による
+  乖離を避けるため）。標準ライブラリだけで動く。
 
 読み込み方:
   各スクリプトは `python3 -I` で起動される。隔離モードでは起動スクリプトのディレクトリが

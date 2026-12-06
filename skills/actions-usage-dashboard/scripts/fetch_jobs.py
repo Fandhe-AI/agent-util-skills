@@ -68,18 +68,16 @@ runs 一覧の縮小（cursor）: キャッシュの "cursor"（{repo: {since, f
   セルフホストかどうかは jobs のラベルにしか無く、全件取得は run ごとに jobs API を呼ぶため、run の多い org では
   初回に十数時間かかる。推定モードは runs 一覧は全ページ取り、jobs は (repo, workflow_id) の組ごとに最大 K run
   だけ取る。抜き取った run のセルフホスト分数（runner_group ごとの run 当たり平均）を、抜き取らなかった完了 run
-  へ割り当てる。推定した分は各 run の作成日（UTC）に載せ、抜き取った run は実測値を使う。
+  へ割り当て、推定した分は各 run の作成日（UTC）に載せる。抜き取った run は実測値を使う。
   API 呼び出し数は「リポジトリ一覧 + runs 一覧のページ数 + 予算 B（jobs が 1 ページのとき）」に収まる。
-  予算 B = sum(min(n, K))（n は組の完了 run 数）で、K x 組数以下。抜き取りは 2 段階で配分する:
-  段階 1 で各組の先頭・中央・末尾の 3 run を試し取りし、全部が 0 分（GitHub ホストだけ）の組は 0 分組として
-  そこで打ち切る（記録が GitHub ホストの job だけを示し、組内の記録にセルフホストの痕跡が無いときだけ。K >= 4 のときだけ。打ち切った run 数は estimate.zero_runs と警告に出る）。段階 2 で、浮いた予算を 0 分組でない組へ run 数に比例して足す（0 分でない組は下限 min(n, K)
-  を保証し、各組の上限は n）。K <= 3 では浮く予算が無く、どの組も打ち切らず均等配分と同じになる。同じ入力から同じ配分になる。
+  予算 B = sum(min(n, K))（n は組の完了 run 数）で、K x 組数以下。配分は 2 段階（試し取りと、0 分組で
+  浮いた予算の再配分）で、条件と式は pilot_samples / allocate_samples の doc。K <= 3 では浮く予算が無い。
   抜き取りは (created_at, id) 順に並べた列から等間隔に選ぶ決定的な方式で、期間の前・中・後に散らす。
   最新の K 件だけを取らないのは、期間の途中でセルフホストへ移した workflow の値を期間全体へ広げないため。
   乱数を使わないのは、中断後の再開でも同じ run を選び直して取得済みの分をキャッシュに当て、前進を単調にするため。
   経過時間（updated_at - run_started_at）で割り戻す方式は採らない（並列 job・キュー待ち・再実行でずれるため）。
   推定値は cache["runs"] に入れない。入れると needs_fetch / settled が取得済みと誤認し、実測へ置き換わらず
-  cursor も縮んでしまう。抜き取った run の実測値は従来どおり cache["runs"] に入れる。推定区分の run は
+  cursor も縮んでしまう。抜き取った run の実測値は cache["runs"] に入れる。推定区分の run は
   settled が偽のため cursor の from がその作成日まで戻る。これは次回の実行が一覧し直して実測へ置き換えるための
   正しい挙動であり、不具合ではない（直さないこと）。
   sample 外で cache["runs"] に旧 attempt だけある run（再実行で完了した run）は推定せず旧 attempt の値を残す
@@ -91,7 +89,7 @@ runs 一覧の縮小（cursor）: キャッシュの "cursor"（{repo: {since, f
 helper の共有: gh_api / atomic_write_json / ORG_RE / FetchError は _common.py から import する
   （定義は 1 か所）。parse_concatenated_json・nonneg_num も _common.py から import する。
   load_cache の agg[].minutes 検証は nonneg_num を使い、FetchError を「キャッシュが壊れている」へ包み直す
-  （受理・拒否する値と利用者向けエラー文は従来どおり。Issue #182）。DAY_RE / ISO_RE も _common.py から import する。REPO_RE は本スクリプト固有。
+  （受理は nonneg_num の規則、エラー文は「キャッシュが壊れている」）。DAY_RE / ISO_RE も _common.py から import する。REPO_RE は本スクリプト固有。
   検証用の正規表現の終端は `\\Z` に統一する（`$` は末尾の改行の手前にも一致するため）。
 
 アクセス: gh api 経由のみ（読み取り専用）。トークンは扱わない。標準ライブラリだけで動く。
@@ -338,7 +336,7 @@ def pilot_samples(groups, k):
     理由は 2 つ。(a) 中央は最終の格子に入るとは限らないので、試し取りが最終の抜き取りに含まれる
     （取った jobs が無駄にならない）ことは allocate_samples が保証する。(b) 打ち切りの判定を 3 点が
     全部 0 分のときに限る。両端 2 点だけだと、両端が 0 分で中間にセルフホスト分がある組を誤って
-    打ち切った（#216 の感度分析で K=3〜10 の反復の 12.5〜14.1%）。1 run だけの判定は K=1 で誤った例がある。
+    打ち切った（感度分析で K=3〜10 の反復の 12.5〜14.1%）。1 run だけの判定は K=1 で誤った例がある。
     呼び出し元は main の推定モード。pool は完了 run が 1 件以上の組だけなので n = 0 は来ない。
     """
     for g in groups.values():
@@ -351,8 +349,8 @@ def _is_zero_evidence(rid, att, cache_runs):
     """rid が 0 分の証拠か。取得済み（attempt が足りる）の run だけで、skipped・未取得は証拠にしない。
 
     jobs 記録がある run は「GitHub ホストの job だけ」（self_hosted == 0 かつ hosted >= 1）のときだけ証拠にする。
-    job 0 件の run や、未完了・時刻不正で agg が空のセルフホスト job を持つ run は証拠にしない（#227）。
-    記録が無い run（旧版キャッシュ由来）は従来どおり agg が空かで判定する。
+    job 0 件の run や、未完了・時刻不正で agg が空のセルフホスト job を持つ run は証拠にしない。
+    記録が無い run（旧版キャッシュ由来）は agg が空かで判定する。
     """
     ent = cache_runs.get(str(rid))
     if ent is None or ent["attempt"] < att:
@@ -385,7 +383,7 @@ def allocate_samples(groups, k, cache_runs, skipped):
     予算 B = sum(min(n, K))（均等配分の jobs 呼び出し数と同じ）を超えない。
     - 0 分組（試し取りが 3 run で全て 0 分の証拠、かつ min(n, K) が 3 より大きい組）: 抜き取りを試し取りだけにする。
       さらに組内のキャッシュにセルフホスト利用の痕跡（jobs 記録の self_hosted > 0、記録なしは agg 非空）が
-      1 件も無いことを要する（#227）。判定は単調で、キャッシュに run が増えても打ち切りを妨げる方向にしか働かない。
+      1 件も無いことを要する。判定は単調で、キャッシュに run が増えても打ち切りを妨げる方向にしか働かない。
     - それ以外（0 分でない組・不明の組）: 下限 min(n, K) を保証する。均等配分より減らさない。
     - 0 分組で浮いた予算は、0 分組でない組へ run 数 n に比例して足す。各組の上限は n で、溢れた分は
       残りの組へ配り直す（組数で有界）。整数化は最大剰余法、同点は str(key) 昇順で決める。
