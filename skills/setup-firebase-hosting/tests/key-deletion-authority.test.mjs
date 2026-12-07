@@ -99,7 +99,7 @@ const keyName = (id) =>
 // keys create は実 GCP と同様に **USER_MANAGED 鍵 10 個の上限を実装する**
 // （上限到達のまま create すると FAILED_PRECONDITION で失敗）。これにより
 // 「上限時の事前削除経路を落とす」退行は、最終状態の検査を待たず create
-// 失敗として必ず検知される（Cursor Bugbot Medium 指摘への対応）。
+// 失敗として必ず検知される（レビューの Medium 指摘への対応）。
 
 const GCLOUD_SHIM = `#!/usr/bin/env bash
 # gcloud shim — 本物の gcloud を呼ばず SHIM_STATE_DIR を疑似 GCP として読み書き
