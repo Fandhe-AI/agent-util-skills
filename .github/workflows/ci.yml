@@ -27,7 +27,9 @@ jobs:
   # changed-paths による skip は入れず常に実行する。
   structure:
     name: Skill structure check
-    runs-on: ubuntu-latest
+    # bash + grep のみの軽量ジョブのため、org のセルフホストの軽量ランナー（public 用）で動かす
+    # （GitHub ホステッドの同時実行の枠を空けるため。条件は Fandhe-AI/actions の docs/runner-policy.md §3）
+    runs-on: gha-light-public
     # bash + grep のみの軽量ジョブ。hang 検知の保険として 5 分で打ち切る。
     timeout-minutes: 5
     permissions:

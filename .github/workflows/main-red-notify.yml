@@ -31,8 +31,9 @@ jobs:
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.head_repository.full_name == github.repository
-    # public リポジトリのため GitHub ホステッド（ci.yml と同じ。gh は導入済み）
-    runs-on: ubuntu-latest
+    # 軽量の job（gh と composite action だけ。checkout もしない）のため、org のセルフホストの軽量ランナー（public 用）で動かす
+    # （GitHub ホステッドの同時実行の枠を空けるため。条件は Fandhe-AI/actions の docs/runner-policy.md §3。gh は導入済み）
+    runs-on: gha-light-public
     timeout-minutes: 5
     # contents: read が無いと監視するブランチの ref を読めずに失敗する。PAT は使わない
     permissions:
