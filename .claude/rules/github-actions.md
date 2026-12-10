@@ -17,14 +17,16 @@ paths:
 ワークフローにキャッシュ（`actions/cache`、`actions/setup-node` / `actions/setup-python` の
 `cache:` 入力など）を追加・変更・削除するときに従う。
 
-### 現状（2026-10-11 時点）
+### 現状（2026-10-11 時点。ランナーの記述は 2026-12-10 に更新）
 
 - 現在 GitHub Actions のキャッシュは使っていない（0 件・0 B）。追加する場合はこの節に従う。
 - `ci.yml` の `skill-tests` は GitHub ホステッドの `ubuntu-latest` で動く。
   `skill-tests` は runner 同梱の Node で `node --test` を、同梱の Python 3 で
   `unittest discover` を実行するだけで、依存のインストールもルートの lockfile も無い。
   `structure` と main-red-notify の `notify` は軽量の job として `runs-on: gha-light-public`（資格情報を持たない
-  軽量ランナーの public 用）にしてよい（条件は Fandhe-AI/actions の `docs/runner-policy.md` §3。承認済み 2026-12-10）。
+  軽量ランナーの public 用）にしてよい（承認済み 2026-12-10。`runs-on` の書き換えは続く PR で行い、それまでは `ubuntu-latest`）。
+  条件は Fandhe-AI/actions の `docs/runner-policy.md` §3 を正とする。要点は、`pull_request` などで PR のコードを動かす job は可
+  （`pull_request_target`・`issue_comment` で PR のコードを扱うのは不可）で、前提は PR の作成が `collaborators_only` であること。
 - `skill-tests` は `Fandhe-AI/actions/changed-paths` で、PR の変更が skip-globs
   （`.agents/**`・`.claude/**`・`skills-lock.json`・`CLAUDE.md`・`AGENTS.md`。
   `.claude/hooks/**`・`.claude/settings*.json` は常時実行）だけのときにテストの step を skip する。
