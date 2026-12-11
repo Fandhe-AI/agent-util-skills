@@ -5,13 +5,13 @@
       "source": "Fandhe-AI/agent-reference-skills",
       "sourceType": "github",
       "skillPath": "skills/anthropic-claude-code/SKILL.md",
-      "computedHash": "cd71b1039d5ae7b620978e550bbdfa542cb926d616f705cbd0bdbfe3b5351aaa"
+      "computedHash": "2562c8fe70d88ec9fa5f0809dd2ab636a93950a7583a71a93e67b3d6cd570814"
     },
     "anthropic-claude-code-extend": {
       "source": "Fandhe-AI/agent-reference-skills",
       "sourceType": "github",
       "skillPath": "skills/anthropic-claude-code-extend/SKILL.md",
-      "computedHash": "be8c4fe97b2f2383675e28979735a98dfe86761d24c47909bd845c364218a01c"
+      "computedHash": "e0735f19f21f1d171270b05e38ae84933505dcb06c2416949a9d643ca8c90ba1"
     },
     "comment-code": {
       "source": "Fandhe-AI/agent-cli-skills",
