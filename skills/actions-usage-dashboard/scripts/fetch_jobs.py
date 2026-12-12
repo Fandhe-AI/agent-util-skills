@@ -26,8 +26,11 @@
   {schema_version: 3, org, runs: {"<run_id>": {repo, attempt, created_at, agg: [{day, runner_group, minutes}],
    jobs: {hosted, self_hosted}}}}
   jobs は job 件数の記録（推定モードの 0 分組の打ち切りの根拠）。版 3 はセルフホストの判定（is_self_hosted）と
-  一覧の取得範囲（list_since）を改めた版で、版 1・2 のキャッシュは判定が違い誤分類を含むため、読み込み時に
-  runs・cursor・listing を捨てて全件を取り直す（stderr に通知する）。旧版のスクリプトは版 3 を読めない。
+  一覧の取得範囲（list_since）を改めた版で、版 1・2 のキャッシュは判定が違い、GitHub ホスト扱いの job に
+  セルフホストが混じり得る。実測履歴（agg）は一覧から消えた run の分も集計に残す契約なので捨てず、誤分類の
+  可能性がある run（jobs 記録が無い・hosted > 0）に legacy: true を付け、一覧に出たものから取り直して置き換える
+  （cursor / listing は捨てる。stderr に通知）。取り直せなかった legacy の run は旧判定の値のまま集計し、
+  件数を warnings に出す。旧版のスクリプトは版 3 を読めない。
   jobs を全ページ取り終えた「完了済み run」だけを run 単位で登録する。未完了の run は
   後から job が完了するため登録せず、次回の一覧で再び候補にする。run_attempt が増えた
   （再実行）ときは全 attempt の jobs（filter=all）を job id で重複除去して取り直す。再実行中は
@@ -68,8 +71,9 @@ runs 一覧の縮小（cursor）: キャッシュの "cursor"（{repo: {since, f
   未確認（references/data-sources.md の「二重計上を避ける理由」）。runner_group は集計の見出しにも使う。
 
 取得範囲: 出力は job の開始日（started_at の UTC 日）で期間を絞るが、runs API は作成日でしか絞れない。
-  期間開始前に作られ、キュー待ち・承認待ちのあと期間内に開始した job や再実行分を拾うため、一覧は
-  --since の RELIST_WINDOW_DAYS 日前（list_since）の作成日から取る。それより前に作られた run の期間内の
+  期間開始前に作られ、キュー待ち・承認待ちのあと期間内に開始した job や再実行分を拾うため、全件取得の一覧は
+  --since の RELIST_WINDOW_DAYS 日前（list_since）の作成日から取る（推定モードは --since から。推定の母集団は
+  どちらでも作成日が --since 以後の run だけ）。それより前に作られた run の期間内の
   job は取れないため、出力の warnings に欠損として載せる。
 
 一覧の再開: cache の "listing"（{since, day, repos: {repo: [run...]}, truncated}）に、取り終えた
@@ -381,8 +385,8 @@ def _is_zero_evidence(rid, att, cache_runs):
     記録が無い run（旧版キャッシュ由来）は agg が空かで判定する。
     """
     ent = cache_runs.get(str(rid))
-    if ent is None or ent["attempt"] < att:
-        return False
+    if ent is None or ent["attempt"] < att or ent.get("legacy"):
+        return False  # legacy は旧判定の記録で、GitHub ホスト扱いの job にセルフホストが混じり得るため証拠にしない
     rec = ent.get("jobs")
     if rec is not None:
         return rec["self_hosted"] == 0 and rec["hosted"] >= 1
@@ -707,6 +711,13 @@ def _pos_int(v):
     return isinstance(v, int) and not isinstance(v, bool) and v > 0
 
 
+def _in_period(run, since):
+    """run の作成日（UTC）が since（YYYY-MM-DD）以後か。作成日が読めない run は真（母集団から落とさない）。"""
+    c = run.get("created_at")
+    d = c[:10] if isinstance(c, str) else ""
+    return not DAY_RE.match(d) or d >= since
+
+
 def _run_key(r):
     """run の (id, attempt) を検証して返す。"""
     if not isinstance(r, dict) or not _pos_int(r.get("id")):
@@ -722,7 +733,7 @@ def _run_key(r):
 def load_cache(path, org):
     empty = {"schema_version": CACHE_SCHEMA_VERSION, "org": org, "runs": {}}
     if not os.path.exists(path):
-        return empty
+        return empty, None
     bad = FetchError("キャッシュが壊れている: %s（削除して再取得するか確認すること）" % path)
     try:
         with open(path, encoding="utf-8") as f:
@@ -782,6 +793,8 @@ def load_cache(path, org):
                 or not REPO_RE.match(e["repo"]) or not _pos_int(e.get("attempt")) \
                 or not isinstance(e.get("created_at"), str) or not isinstance(e.get("agg"), list):
             raise bad
+        if "legacy" in e and e["legacy"] is not True:
+            raise bad
         rec = e.get("jobs")
         if rec is not None:
             # 非信頼入力。bool は int の部分型なので除外し、上限は 1 run の jobs 取得上限に合わせる
@@ -803,10 +816,21 @@ def load_cache(path, org):
             except ValueError:
                 raise bad
     if c["schema_version"] != CACHE_SCHEMA_VERSION:
-        # 版 1・2 は旧判定（self-hosted ラベルだけ）と旧一覧範囲で作られており、誤分類・取りこぼしを含む。
-        # 壊れていないことを確かめたうえで中身を捨て、全件を取り直す（main が通知する）
-        return {"schema_version": CACHE_SCHEMA_VERSION, "org": org, "runs": {}, "reset_from": c["schema_version"]}
-    return c
+        # 版 1・2 は旧判定（self-hosted ラベルだけ）と旧一覧範囲で作られており、GitHub ホスト扱いにした job の
+        # 中に self-hosted ラベルの無いセルフホストを含み得る。実測履歴（agg）は一覧から消えた run の分も
+        # 集計に残す契約なので捨てず、誤分類の可能性がある run（jobs 記録が無い、または hosted > 0）に legacy を付ける。
+        # legacy の run は一覧に出たとき取り直して置き換える。cursor / listing は捨てて一覧を全期間から取り直す。
+        # 返す版は検証済みの整数だけ（キャッシュ由来の値をそのまま出さない）
+        old = c["schema_version"]
+        for e in c["runs"].values():
+            rec = e.get("jobs")
+            if rec is None or rec["hosted"] > 0:
+                e["legacy"] = True
+        c.pop("cursor", None)
+        c.pop("listing", None)
+        c["schema_version"] = CACHE_SCHEMA_VERSION
+        return c, old
+    return c, None
 
 
 # ---- main ----
@@ -918,11 +942,12 @@ def main(argv=None):
         if not os.path.isdir(os.path.dirname(os.path.abspath(a.cache))):
             raise FetchError("--cache の親ディレクトリが存在しない")
         cache_path = os.path.join(a.cache, "jobs-cache-%s.json" % a.org)
-        cache = load_cache(cache_path, a.org)
-        reset_from = cache.pop("reset_from", None)
+        cache, reset_from = load_cache(cache_path, a.org)
         if reset_from is not None:
-            print("通知: 旧版（schema_version %s）のキャッシュは、セルフホストの判定と一覧の取得範囲が違い誤分類を含むため"
-                  "捨てて全件を取り直す" % reset_from, file=sys.stderr)
+            legacy_n = sum(1 for e in cache["runs"].values() if e.get("legacy"))
+            print("通知: 旧版（schema_version %d）のキャッシュは、セルフホストの判定と一覧の取得範囲が違うため、"
+                  "誤分類の可能性がある run %d 件を一覧に出たものから取り直す（実測の履歴は残す）" % (reset_from, legacy_n),
+                  file=sys.stderr)
         os.makedirs(a.cache, exist_ok=True)
         client = GhClient(a.min_remaining, a.rate_check_every, a.retries, a.retry_wait)
         pacer = Pacer(a.max_seconds, a.progress_interval)
@@ -932,7 +957,8 @@ def main(argv=None):
 
     # 一覧の下限。出力は job の開始日で絞るが runs API は作成日でしか絞れないため、期間開始前に作られて
     # 期間内に開始した job（キュー待ち・承認待ち・再実行）を拾えるよう、--since より RELIST_WINDOW_DAYS 日前から取る
-    list_since = since - timedelta(days=RELIST_WINDOW_DAYS)
+    # 推定モードは期間前の run を母集団にも取得にも使わないので、広げず --since から取る（一覧の API 呼び出しを増やさない）
+    list_since = since if sample_k is not None else since - timedelta(days=RELIST_WINDOW_DAYS)
     visibility, listed = {}, []
     try:
         client.check_rate(force=True)
@@ -954,8 +980,8 @@ def main(argv=None):
             targets.append(name)
         stats["targets"] = len(targets)
         ls = cache.get("listing")
-        if not ls or ls["since"] != a.since or ls["day"] != until_s:
-            ls = {"since": a.since, "day": until_s, "repos": {}, "truncated": [],
+        if not ls or ls["since"] != a.since or ls["day"] != until_s or ls.get("list_since") != list_since.isoformat():
+            ls = {"since": a.since, "list_since": list_since.isoformat(), "day": until_s, "repos": {}, "truncated": [],
                   "listed_at": now.strftime("%Y-%m-%dT%H:%M:%SZ")}
             cache["listing"] = ls
         else:
@@ -1013,7 +1039,10 @@ def main(argv=None):
         stats["listed"] = len(listed)
         listed.sort(key=lambda t: t[0])
 
-        groups = plan_samples(listed, sample_k) if sample_k is not None else None
+        # 推定の母集団は期間内（作成日が --since 以後）の run だけにする。list_since までの広げた一覧は、期間前に作られて
+        # 期間内に開始した job を実測で拾うためのもので、組・予算・抜き取り枠・推定 run 数を水増ししない。
+        # 作成日が読めない run は従来どおり母集団に入れ、推定不能として数える
+        groups = plan_samples([t for t in listed if _in_period(t[3], a.since)], sample_k) if sample_k is not None else None
         alloc = None
         if groups is not None:
             pilot_samples(groups, sample_k)
@@ -1023,12 +1052,13 @@ def main(argv=None):
             sk = ls_skipped.get(str(rid))
             if sk is not None and att <= sk["attempt"]:
                 return False
-            return (ent is None or att > ent["attempt"]) and run.get("status") == "completed"
+            stale = ent is None or att > ent["attempt"] or ent.get("legacy")
+            return bool(stale) and run.get("status") == "completed"
 
         # キャッシュ利用・保留の件数は一覧を 1 回だけ走査して数える（取得の段階が複数でも二重に数えない）
         for rid, att, repo, run in listed:
             ent = cache["runs"].get(str(rid))
-            if ent is not None and att <= ent["attempt"]:
+            if ent is not None and att <= ent["attempt"] and not ent.get("legacy"):
                 # リポジトリ名変更後も出力判定（visibility）から外れないよう現在名へ更新する
                 ent["repo"] = repo
                 stats["cached"] += 1
@@ -1085,6 +1115,9 @@ def main(argv=None):
             fetch_pass(sample_ids)
         # 一覧に無い run（削除・1,000 件上限の欠落）も、対象リポジトリのキャッシュ済み履歴として残す
         entries = [e for k, e in cache["runs"].items() if e["repo"] in visibility]
+        # 旧版キャッシュ由来で今回取り直せなかった run（一覧から消えた・窓の外・未完了・不正 job）は旧判定の値のまま集計に残す。
+        # 黙って消さず、件数を警告で知らせる
+        legacy_left = sum(1 for e in entries if e.get("legacy"))
         # 一覧の下限（list_since）より前に作られた run はこの期間では再参照されないため、キャッシュの無制限な増加を防ぐ
         # ただし期間内の day を持つ agg が残る run（期間内に開始した job を含む）は履歴として保持する。
         # list_since 以後 --since 前に作られた run は一覧に再び入るため残す（消すと未登録扱いで毎回 jobs を取り直す）
@@ -1108,7 +1141,7 @@ def main(argv=None):
 
         def settled(rid, att):
             ent = cache["runs"].get(str(rid))
-            return ent is not None and ent["attempt"] >= att
+            return ent is not None and ent["attempt"] >= att and not ent.get("legacy")
 
         cache["cursor"] = {}
         for repo in targets:
@@ -1126,9 +1159,16 @@ def main(argv=None):
             "schema_version": SCHEMA_VERSION, "source": "jobs", "org": a.org,
             "since": a.since, "until": until_s,
             "generated_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "warnings": (["取得範囲: run の作成日が %s 以降のものを取得した（--since の %d 日前から。期間開始前に作られて期間内に"
-                          "開始した job・再実行を拾うため）。それより前に作られた run の期間内の job は含まない（欠損の可能性）"
-                          % (list_since.isoformat(), RELIST_WINDOW_DAYS)]
+            "warnings": ([("取得範囲: run の作成日が %s 以降のものを取得した（--since の %d 日前から。期間開始前に作られて期間内に"
+                           "開始した job・再実行を拾うため）。それより前に作られた run の期間内の job は含まない（欠損の可能性）"
+                           % (list_since.isoformat(), RELIST_WINDOW_DAYS))
+                          if groups is None else
+                          ("取得範囲: 推定モードは作成日が %s 以降の run だけを対象にした。期間開始前に作られて期間内に開始した job は、"
+                           "キャッシュ済みの分しか含まない（欠損の可能性。全件取得なら --since の %d 日前の作成日まで取る）"
+                           % (a.since, RELIST_WINDOW_DAYS))]
+                         + (["旧版キャッシュ由来で取り直せなかった run が %d 件あり、旧判定の値のまま集計した"
+                             "（self-hosted ラベルの無いセルフホストの分が欠けている可能性）" % legacy_left]
+                            if legacy_left else [])
                          + ["1,000 件上限で欠けた可能性: %s" % t for t in truncated]
                          + ["不正な job を含むため run をスキップ: %s" % t for t in skipped]
                          + (["run 一覧は %s 時点の取得を再利用（以後に作られた run は含まない）" % resumed_at]

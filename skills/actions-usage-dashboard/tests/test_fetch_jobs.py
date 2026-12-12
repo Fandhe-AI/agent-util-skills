@@ -89,7 +89,9 @@ if parts[-1] == "runs":
         lo, hi = c[2:], "9999-12-31"
     else:
         lo, hi = c.split("..")
-    if len(lo) > 10:
+    if cfg.get("ignore_created"):
+        pass  # 作成日で絞らず全 run を返す（一覧の下限より前の run が一覧に混じる状況を作る）
+    elif len(lo) > 10:
         runs = [r for r in runs if lo <= r["created_at"] <= hi]
     else:
         runs = [r for r in runs if lo <= r["created_at"][:10] <= hi]
@@ -165,7 +167,7 @@ class Pure(unittest.TestCase):
         f = fj.is_self_hosted
         # 実データ: 軽量ランナー（group id 7）。self-hosted ラベル無し
         self.assertTrue(f({"labels": ["gha-light"], "runner_group_id": 7, "runner_group_name": "light",
-                           "runner_id": 180550, "runner_name": "fandhe-gha-light-2-light-runner-5"}))
+                           "runner_id": 180550, "runner_name": "acme-light-runner-1"}))
         # 実データ: GitHub ホストの標準ランナー（group id 0・"GitHub Actions"）
         self.assertFalse(f({"labels": ["ubuntu-latest"], "runner_group_id": 0, "runner_group_name": "GitHub Actions",
                             "runner_id": 1001103903, "runner_name": "GitHub Actions 1001103903"}))
@@ -947,7 +949,7 @@ class Cli(unittest.TestCase):
             self.assertFalse(os.path.exists(self.out))
 
     def test_old_cache_is_reset_and_refetched(self):
-        """版 1・2 のキャッシュは旧判定の誤分類を含むため、捨てて全件を取り直す（P1）。"""
+        """版 1・2 のキャッシュの誤分類候補は、一覧に出たものから取り直して置き換える（P1）。cursor は捨てて全期間を一覧する。"""
         for ver in (1, 2):
             shutil.rmtree(self.cache, ignore_errors=True)
             self.reset_calls()
@@ -977,6 +979,72 @@ class Cli(unittest.TestCase):
             self.assertIn("created=>=%s" % self.list_since(SINCE), lists[0])
             with open(self.out) as f:
                 self.assertEqual(json.load(f)["schema_version"], 1)  # 出力文書の版は据え置き
+
+    def test_old_cache_keeps_history_of_unlisted_runs(self):
+        """旧版キャッシュの、一覧から消えた run の実測履歴は捨てない。取り直せなかった誤分類候補は警告で件数を知らせる。"""
+        os.makedirs(self.cache)
+        p = os.path.join(self.cache, "jobs-cache-%s.json" % ORG)
+        self.cfg["runs"] = {"pub-site": [run(1)], "priv-api": []}
+        self.cfg["jobs"]["1"] = [dict(job(101, ["gha-light"], "light", D0 + "T10:00:00+00:00", 10),
+                                      runner_group_id=7, runner_name="r1")]
+        self.write_cfg()
+        gone = lambda rid, jobs: {"repo": "pub-site", "attempt": 1, "created_at": DM1 + "T00:00:00Z",
+                                  "agg": [{"day": DM1, "runner_group": "old-g", "minutes": 40.0}], **jobs}
+        with open(p, "w") as f:
+            json.dump({"schema_version": 2, "org": ORG, "runs": {
+                "1": {"repo": "pub-site", "attempt": 1, "created_at": D0 + "T00:00:00Z", "agg": [],
+                      "jobs": {"hosted": 1, "self_hosted": 0}},
+                "50": gone(50, {"jobs": {"hosted": 2, "self_hosted": 1}}),   # 誤分類の可能性（hosted > 0）。一覧に無い
+                "51": gone(51, {"jobs": {"hosted": 0, "self_hosted": 1}}),   # hosted 0 なら旧判定でも正しい
+            }}, f)
+        r = self.run_cli()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("2 件を一覧に出たものから取り直す", r.stderr)
+        with open(p) as f:
+            c = json.load(f)
+        self.assertEqual(c["schema_version"], fj.CACHE_SCHEMA_VERSION)
+        self.assertEqual(c["runs"]["1"]["agg"], [{"day": D0, "runner_group": "light", "minutes": 10.0}])
+        self.assertNotIn("legacy", c["runs"]["1"])          # 取り直して置き換わった
+        self.assertTrue(c["runs"]["50"]["legacy"])           # 取り直せなかった
+        self.assertNotIn("legacy", c["runs"]["51"])          # 疑わしくないので印を付けない
+        # 一覧に無い run の実測も集計に残る（旧判定で得た値は保持）
+        by_day = {(x["day"], x["runner_group"]): x["minutes"] for x in self.rows()}
+        self.assertEqual(by_day[(DM1, "old-g")], 80.0)
+        self.assertEqual(by_day[(D0, "light")], 10.0)
+        with open(self.out) as f:
+            warns = json.load(f)["warnings"]
+        self.assertTrue(any("旧版キャッシュ由来" in w and "1 件" in w for w in warns), warns)
+        # 2 回目: 印を保ったまま警告も続く。取り直せた run は再取得しない
+        self.reset_calls()
+        self.assertEqual(self.run_cli().returncode, 0)
+        self.assertFalse([c for c in self.calls() if "/runs/1/jobs" in c])
+        with open(self.out) as f:
+            self.assertTrue(any("旧版キャッシュ由来" in w for w in json.load(f)["warnings"]))
+
+    def test_cache_derived_values_never_printed(self):
+        """キャッシュ由来の未知キー・値は通知に出さない。legacy が真以外なら壊れ扱い。"""
+        os.makedirs(self.cache)
+        p = os.path.join(self.cache, "jobs-cache-%s.json" % ORG)
+        with open(p, "w") as f:
+            json.dump({"schema_version": 3, "org": ORG, "runs": {}, "reset_from": "\x1b[31mEVIL"}, f)
+        r = self.run_cli()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("EVIL", r.stderr + r.stdout)
+        with open(p, "w") as f:
+            json.dump({"schema_version": 3, "org": ORG, "runs": {"1": {
+                "repo": "pub-site", "attempt": 1, "created_at": "", "agg": [], "legacy": "yes"}}}, f)
+        r = self.run_cli()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("キャッシュが壊れている", r.stderr)
+        # 旧版から読んだ版は整数だけが通知に出る
+        _c, old = fj.load_cache(os.path.join(self.root, "none.json"), ORG)
+        self.assertIsNone(old)
+
+    def test_in_period(self):
+        self.assertTrue(fj._in_period({"created_at": "2026-10-10T00:00:00Z"}, "2026-10-10"))
+        self.assertFalse(fj._in_period({"created_at": "2026-10-09T23:59:59Z"}, "2026-10-10"))
+        for bad in (None, "", "garbage", 5):
+            self.assertTrue(fj._in_period({"created_at": bad}, "2026-10-10"), bad)  # 母集団から落とさない
 
     def test_old_corrupt_cache_still_stops(self):
         os.makedirs(self.cache)
@@ -1451,6 +1519,32 @@ class EstimateCli(unittest.TestCase):
                     cfg["jobs"][str(rid)] = [job(rid * 10, ["ubuntu-latest"], "GitHub Actions", day + "T01:00:00+00:00", 5)]
                 self.ids[wf].append(rid)
         return cfg
+
+    def test_estimate_population_excludes_runs_before_since(self):
+        """期間前に作られた run（一覧に混じっても）は、推定の組・予算・抜き取り・推定 run 数に入れず、jobs も取らない。"""
+        self.cfg = self.make_alloc_cfg()
+        self.write_cfg()
+        ref_out = os.path.join(self.root, "ref.json")
+        self.assertEqual(self.run_cli(["--estimate"], out=ref_out, cache=os.path.join(self.root, "refc")).returncode, 0)
+        with open(ref_out) as f:
+            ref = json.load(f)
+        early = (TODAY - timedelta(days=60)).isoformat() + "T00:00:00Z"
+        for i in range(30):  # 既存の組 3 と、期間前だけの新しい組 9 に期間前の run を足す
+            wf = 3 if i % 2 else 9
+            rid = 50000 + i
+            self.cfg["runs"]["alloc-repo"].append(run(rid, created=early, workflow_id=wf))
+            self.cfg["jobs"][str(rid)] = [job(rid * 10, ["self-hosted"], "g", D0 + "T01:00:00+00:00", 5)]
+        self.cfg["ignore_created"] = True
+        self.write_cfg()
+        self.reset_calls()
+        r = self.run_cli(["--estimate"])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(self.out) as f:
+            doc = json.load(f)
+        self.assertEqual(doc["estimate"], ref["estimate"])
+        self.assertEqual(doc["rows"], ref["rows"])
+        self.assertFalse([c for c in self.calls() if "/runs/5" in c and "/jobs" in c])
+        self.assertTrue(any("推定モード" in w and "取得範囲" in w for w in doc["warnings"]), doc["warnings"])
 
     def test_allocation_jobs_calls_bounded_and_zero_cut(self):
         # 0 分の組は試し取りの 3 run（先頭・中央・末尾）で打ち切り、浮いた分を run 数の多い組へ回す
