@@ -821,6 +821,34 @@ class UsageCsvCliTest(CliStubTest):
         self.assertTrue(any("セルフホストの SKU の明細 2 件・3006.0 分を除いた" in w for w in data["warnings"]))
         self.assertNotIn("self-hosted", {x["runner_type"] for x in data["rows"]})
 
+    def test_partial_month_csv_outputs_observed_days(self):
+        """P2: 月の途中の分しか無い CSV は、since/until を月全体にせず実際に明細がある日付で出す。"""
+        write_csv(self.csv, [crow("2026-07-15", "priv-api", 90, 0.008, 0.72, 0.0),
+                             crow("2026-07-31", "pub-site", 20, 0.008, 0.16, 0.0)])
+        r = self.cli()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(self.out, encoding="utf-8") as f:
+            data = json.load(f)
+        self.assertEqual((data["since"], data["until"]), ("2026-07-15", "2026-07-31"))
+        self.assertTrue(any("一部だけ" in w for w in data["warnings"]))
+
+    def test_full_month_csv_keeps_month_granularity(self):
+        r = self.cli()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(self.out, encoding="utf-8") as f:
+            data = json.load(f)
+        self.assertEqual((data["since"], data["until"]), ("2026-07", "2026-07"))
+
+    def test_out_of_period_dates_do_not_widen_observed_range(self):
+        write_csv(self.csv, [crow("2026-06-30", "priv-api", 5, 0.008, 0.04, 0.0),
+                             crow("2026-07-15", "priv-api", 90, 0.008, 0.72, 0.0),
+                             crow("2026-07-20", "pub-site", 20, 0.008, 0.16, 0.0)])
+        r = self.cli()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(self.out, encoding="utf-8") as f:
+            data = json.load(f)
+        self.assertEqual((data["since"], data["until"]), ("2026-07-15", "2026-07-20"))
+
     def test_api_path_records_input_api(self):
         r = self.run_cli("--org", ORG, "--since", "2026-07", "--until", "2026-07", "--out", self.out)
         self.assertEqual(r.returncode, 0, r.stderr)

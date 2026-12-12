@@ -92,15 +92,18 @@ def valid_day(v):
 
 
 def _coverage(src, data, p):
-    """取得期間 (since, until) を日付文字列の組へ正規化する。billing は月粒度、jobs は日粒度。
+    """取得期間 (since, until) を日付文字列の組へ正規化する。billing は月粒度（部分月の CSV は日粒度）、jobs は日粒度。
 
     期間がない・不正な入力は、範囲外の月を 0 と誤読させないため fail-closed で拒否する。
     """
     since, until = data.get("since"), data.get("until")
-    if src == "billing":
+    if src == "billing" and all(valid_day(v) for v in (since, until)):
+        # 月の途中の分しか無い使用量 CSV は、実際に明細がある日付で出る（fetch_billing.py の csv_period_out）
+        first, last = since, until
+    elif src == "billing":
         ms, mu = (MONTH_RE.match(v) if isinstance(v, str) else None for v in (since, until))
         if not ms or not mu:
-            raise FetchError("rows の since / until が YYYY-MM 形式ではない: %s" % safe(p))
+            raise FetchError("rows の since / until が YYYY-MM（または YYYY-MM-DD）形式ではない: %s" % safe(p))
         first = since + "-01"
         last = "%s-%02d" % (until, calendar.monthrange(int(mu.group(1)), int(mu.group(2)))[1])
     else:

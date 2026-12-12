@@ -419,6 +419,22 @@ class CoverageTests(Base):
         self.assertEqual(s["coverage"]["jobs"]["until"], "2026-10-10")
         self.assertTrue(any("末尾まで届かない" in w and "2026-10-10" in w for w in s["warnings"]))
 
+    def test_billing_day_granularity_partial_csv_is_head_missing(self):
+        """P2: 月の途中からの CSV（since が日付）は、月初が欠けたものとして扱う。月全体を取得済みと読まない。"""
+        paths = [self.write("b.json", doc("billing", [row("2026-07-16", "r", "paid", 5, usd=1)],
+                                          since="2026-07-15", until="2026-07-31"))]
+        org, rows, src, _w = sm.load_rows(paths)
+        self.assertEqual(src["billing"], ("2026-07-15", "2026-07-31"))
+        s = sm.build_summary(org, rows, src, "2026-07", "team", None, "repo", 5, today="2026-08-05")
+        self.assertTrue(s["coverage"]["billing"]["head_missing"])
+        self.assertFalse(s["coverage"]["billing"]["tail_missing"])
+        self.assertTrue(any("途中から" in w and "billing" in w for w in s["warnings"]))
+
+    def test_billing_mixed_month_and_day_range_rejected(self):
+        for since, until in (("2026-07", "2026-07-31"), ("2026-07-15", "2026-07"), ("2026-07-31", "2026-07-15")):
+            with self.assertRaises(sm.FetchError):
+                sm.load_rows([self.write("m.json", doc("billing", [], since=since, until=until))])
+
     def test_current_month_uses_today_as_expected_end(self):
         paths = [self.write("j.json", doc("jobs", [row("2026-10-08", "s", "self_hosted", 40)],
                                           since="2026-09-01", until="2026-10-10"))]
