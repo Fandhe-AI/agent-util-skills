@@ -130,7 +130,8 @@ from _common import (  # noqa: E402
 # 出力文書の版。summarize / build_dashboard が 1 だけを受理するため、キャッシュの版とは分けて据え置く
 SCHEMA_VERSION = 1
 # キャッシュの版。2 は run エントリに job 件数の記録 jobs を持てる。3 はセルフホストの判定と一覧の取得範囲を
-# 改めた版で、1・2 は誤分類・取りこぼしを含むため読み込み時に runs / cursor / listing を捨てる
+# 改めた版。1・2 は読み込み時に runs を捨てず、誤分類の可能性がある run に legacy: true を付けて取り直し、
+# cursor / listing だけ捨てて一覧を全期間から取り直す（load_cache）
 CACHE_SCHEMA_VERSION = 3
 REPO_RE = re.compile(r"^[A-Za-z0-9._-]+\Z")
 SELF_HOSTED_LABEL = "self-hosted"
