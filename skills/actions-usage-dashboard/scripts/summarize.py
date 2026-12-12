@@ -92,15 +92,18 @@ def valid_day(v):
 
 
 def _coverage(src, data, p):
-    """取得期間 (since, until) を日付文字列の組へ正規化する。billing は月粒度、jobs は日粒度。
+    """取得期間 (since, until) を日付文字列の組へ正規化する。billing は月粒度（部分月の CSV は日粒度）、jobs は日粒度。
 
     期間がない・不正な入力は、範囲外の月を 0 と誤読させないため fail-closed で拒否する。
     """
     since, until = data.get("since"), data.get("until")
-    if src == "billing":
+    if src == "billing" and all(valid_day(v) for v in (since, until)):
+        # 月の途中の分しか無い使用量 CSV は、実際に明細がある日付で出る（fetch_billing.py の csv_period_out）
+        first, last = since, until
+    elif src == "billing":
         ms, mu = (MONTH_RE.match(v) if isinstance(v, str) else None for v in (since, until))
         if not ms or not mu:
-            raise FetchError("rows の since / until が YYYY-MM 形式ではない: %s" % safe(p))
+            raise FetchError("rows の since / until が YYYY-MM（または YYYY-MM-DD）形式ではない: %s" % safe(p))
         first = since + "-01"
         last = "%s-%02d" % (until, calendar.monthrange(int(mu.group(1)), int(mu.group(2)))[1])
     else:
@@ -252,7 +255,7 @@ def is_classified(rows, assume_current):
 
 
 def breakdown(rows, included_minutes, has_jobs, has_billing=True, estimated=False, assume_current=None,
-              classified=None, est_counts=None):
+              classified=None, est_counts=None, billing_partial=False):
     """内訳を作る。含有枠の消費の確度を approximate / lower_bound / 確定の 3 通りに分ける。
 
     「下限」と言えるのは quota が構造上 0 の既定モード（非有料分がすべて unknown）で、
@@ -261,6 +264,9 @@ def breakdown(rows, included_minutes, has_jobs, has_billing=True, estimated=Fals
     assume_current が None（旧形式）でも included / public_free 行や quota > 0 があれば分類済みとみなす
     （安全側。過大な値を下限と誤認させない）。条件は references/data-sources.md「含有枠の消費の確度」。
     classified は入力全体で判定した結果（is_classified）。None なら rows だけで判定する。
+    billing_partial は billing の取得期間が対象月の一部だけのとき真。未取得の分が欠けた quota から残量・割合を
+    出すと確定値に見えるため、残量と割合は不明（None）にする（超過分は下限として出す。ダッシュボード雛形の
+    partial と同じ扱い）。
     """
     # 推定は jobs 文書全体の属性。セルフホストの分を取れているときだけ真にする。
     est = bool(estimated and has_jobs)
@@ -281,10 +287,11 @@ def breakdown(rows, included_minutes, has_jobs, has_billing=True, estimated=Fals
         classified = is_classified(rows, assume_current)
     inc["approximate"] = classified
     inc["lower_bound"] = has_unknown and not classified
+    inc["partial"] = bool(billing_partial)
     if included_minutes:
         # 下限・概算のどちらでも超過分は表示できるが、残量と割合は unknown があると決まらない。
         inc["over"] = _r(max(quota - included_minutes, 0.0))
-        if not has_unknown:
+        if not has_unknown and not billing_partial:
             inc["remaining"] = _r(max(included_minutes - quota, 0.0))
             inc["ratio"] = _r(quota / included_minutes)
     if not has_billing:
@@ -381,7 +388,8 @@ def build_summary(org, rows, sources, month, plan, plan_warning, group_by, top, 
     elif inc_min is None:
         warnings.append("プラン名「%s」の含有分が不明" % safe(plan))
     bd = breakdown(mrows, inc_min, has_jobs, has_billing, estimated, assume_current,
-                   classified=is_classified(rows, assume_current), est_counts=est_counts)
+                   classified=is_classified(rows, assume_current), est_counts=est_counts,
+                   billing_partial=has_billing and (not b_full or not b_tail))
     inc_bd = bd["included"] or {}
     if has_billing and inc_bd.get("approximate"):
         if bd["unknown"]["minutes"] > 0:
@@ -427,6 +435,11 @@ def render_text(s):
             txt += "、超過 約 %.1f 分" % inc["over"]
     elif inc["included_minutes"] and inc["lower_bound"]:
         txt = "含有枠: 消費 %.1f 分以上（下限。区分不明あり）（実 %.1f 分）/ %d 分、残量・割合は不明" % (
+            inc["quota_minutes"], inc["minutes"], inc["included_minutes"])
+        if inc["over"] > 0:
+            txt += "、超過 %.1f 分以上" % inc["over"]
+    elif inc["included_minutes"] and inc["ratio"] is None:
+        txt = "含有枠: 消費 %.1f 分以上（billing の取得期間が対象月の一部。実 %.1f 分）/ %d 分、残量・割合は不明" % (
             inc["quota_minutes"], inc["minutes"], inc["included_minutes"])
         if inc["over"] > 0:
             txt += "、超過 %.1f 分以上" % inc["over"]

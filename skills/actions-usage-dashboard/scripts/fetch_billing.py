@@ -13,6 +13,9 @@
 
 出力スキーマ:
   {schema_version, source: "billing", org, since, until, generated_at,
+   since / until は API 経路と、指定期間の全日を覆う CSV は月（YYYY-MM）。月の途中の分しか無い CSV は
+   実際に明細がある日付（YYYY-MM-DD）。月で出すと消費側が月全体を取得済みと読み、欠けた分を利用ゼロとして
+   扱うため。summarize.py / ダッシュボードは月どうし・日どうしの組を受理する,
    assume_current_visibility: bool（--assume-current-visibility を付けたか。summarize.py が
    含有枠の消費を「下限」と言える条件の判定に使う）,
    linux_price_per_minute: {YYYY-MM: 単価}, rows: [...]}
@@ -493,19 +496,45 @@ def csv_warnings(stats, months, today):
                      um["items"], ", ".join(shown) or "-", "、他 %d 種" % rest if rest else ""))
     if stats["out_of_period"]:
         w.append("対象期間外の明細 %d 件を捨てた" % stats["out_of_period"])
-    y, m = int(months[0][:4]), int(months[0][5:])
-    start = date(y, m, 1)
-    ye, me = int(months[-1][:4]), int(months[-1][5:])
-    end = date(ye + (me == 12), 1 if me == 12 else me + 1, 1).toordinal() - 1
-    end = min(date.fromordinal(end), today)
-    if stats["dates"]:
-        lo, hi = min(stats["dates"]), max(stats["dates"])
+    start, end = period_bounds(months, today)
+    rng = csv_observed_range(stats, months)
+    if rng is not None:
+        lo, hi = rng
         if lo > start or hi < end:
             w.append("使用量 CSV の日付範囲 %s..%s が指定期間（%s..%s）の一部だけで、範囲外の日は 0 ではなく未取得"
                      % (lo, hi, start, end))
     else:
         w.append("使用量 CSV に明細が無く、指定期間はすべて未取得")
     return w
+
+
+def period_bounds(months, today):
+    """指定月の範囲の (初日, 末日) を返す。末日は今日を超えない。"""
+    y, m = int(months[0][:4]), int(months[0][5:])
+    ye, me = int(months[-1][:4]), int(months[-1][5:])
+    end = date(ye + (me == 12), 1 if me == 12 else me + 1, 1).toordinal() - 1
+    return date(y, m, 1), min(date.fromordinal(end), today)
+
+
+def csv_observed_range(stats, months):
+    """CSV の明細が実際にある日付の範囲 (最小, 最大) を返す。指定月の外の日は含めない。明細が無ければ None。"""
+    allowed = set(months)
+    ds = [d for d in stats["dates"] if "%04d-%02d" % (d.year, d.month) in allowed]
+    return (min(ds), max(ds)) if ds else None
+
+
+def csv_period_out(stats, months, since, until, today):
+    """CSV 経路の出力の since / until。
+
+    CSV が指定期間の全日を覆うなら月（YYYY-MM）のまま。月の途中の分しか無いときは、実際に明細がある日付
+    （YYYY-MM-DD）にする。月で出すと summarize / ダッシュボードが「月全体を取得済み・未取得分は利用ゼロ」と
+    読み、欠けた分を除いた残量・消費割合を確定値として出すため。
+    """
+    rng = csv_observed_range(stats, months)
+    start, end = period_bounds(months, today)
+    if rng is None or (rng[0] <= start and rng[1] >= end):
+        return since, until
+    return rng[0].isoformat(), rng[1].isoformat()
 
 
 def fetch_visibility(org):
@@ -563,6 +592,7 @@ def main(argv=None):
         months = month_range(a.since, until)
         extra = {"input": "api"}
         warnings = []
+        out_since, out_until = a.since, until
         if a.usage_csv:
             # CSV の検証は gh を呼ぶ前に済ませ、不正な入力でネットワークへ出ない
             payloads, cstats = load_usage_csv(a.usage_csv, a.org, months)
@@ -574,6 +604,7 @@ def main(argv=None):
                 raise FetchError("--usage-csv に対象 org の Actions 明細が無い月がある（%s）。"
                                  "--since / --until を CSV の範囲に合わせる" % ", ".join(absent))
             warnings = csv_warnings(cstats, months, now.date())
+            out_since, out_until = csv_period_out(cstats, months, a.since, until, now.date())
             sh = cstats["self_hosted"]
             extra = {"input": "usage_csv", "dependabot": {
                 "rule": DEPENDABOT_RULE, "items": cstats["items"],
@@ -596,7 +627,7 @@ def main(argv=None):
         rows, price_map = build_rows(payloads, visibility, a.org, a.assume_current_visibility)
         doc = {
             "schema_version": SCHEMA_VERSION, "source": "billing", "org": a.org,
-            "since": a.since, "until": until,
+            "since": out_since, "until": out_until,
             "generated_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
             "assume_current_visibility": bool(a.assume_current_visibility),
             "linux_price_per_minute": price_map, "rows": rows,

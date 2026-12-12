@@ -419,6 +419,39 @@ class CoverageTests(Base):
         self.assertEqual(s["coverage"]["jobs"]["until"], "2026-10-10")
         self.assertTrue(any("末尾まで届かない" in w and "2026-10-10" in w for w in s["warnings"]))
 
+    def test_billing_day_granularity_partial_csv_is_head_missing(self):
+        """P2: 月の途中からの CSV（since が日付）は、月初が欠けたものとして扱う。月全体を取得済みと読まない。"""
+        paths = [self.write("b.json", doc("billing", [row("2026-07-16", "r", "paid", 5, usd=1)],
+                                          since="2026-07-15", until="2026-07-31"))]
+        org, rows, src, _w = sm.load_rows(paths)
+        self.assertEqual(src["billing"], ("2026-07-15", "2026-07-31"))
+        s = sm.build_summary(org, rows, src, "2026-07", "team", None, "repo", 5, today="2026-08-05")
+        self.assertTrue(s["coverage"]["billing"]["head_missing"])
+        self.assertFalse(s["coverage"]["billing"]["tail_missing"])
+        self.assertTrue(any("途中から" in w and "billing" in w for w in s["warnings"]))
+
+    def test_partial_billing_month_has_no_remaining_or_ratio(self):
+        """P2: 部分取得の billing では、残量・割合を確定値で出さない（超過は下限として残す）。"""
+        for since, until, kw in (("2026-10-15", "2026-10-31", {}), ("2026-10-01", "2026-10-10", {"today": "2026-10-31"})):
+            rows_ = [row("2026-10-20", "r", "included", 5, quota=5), row("2026-10-12", "r", "included", 5, quota=5)]
+            org, rows, src, _w = sm.load_rows([self.write("b.json", doc("billing", rows_, since=since, until=until))])
+            s = sm.build_summary(org, rows, src, "2026-10", "team", None, "repo", 5, **kw)
+            inc = s["breakdown"]["included"]
+            self.assertTrue(inc["partial"])
+            self.assertIsNone(inc["remaining"])
+            self.assertIsNone(inc["ratio"])
+            self.assertIn("残量・割合は不明", "\n".join(sm.render_text(s)))
+        # 全期間を取れていれば従来どおり確定値
+        org, rows, src, _w = sm.load_rows([self.write("c.json", doc("billing", rows_, since="2026-10", until="2026-10"))])
+        s = sm.build_summary(org, rows, src, "2026-10", "team", None, "repo", 5, today="2026-10-31")
+        self.assertFalse(s["breakdown"]["included"]["partial"])
+        self.assertIsNotNone(s["breakdown"]["included"]["ratio"])
+
+    def test_billing_mixed_month_and_day_range_rejected(self):
+        for since, until in (("2026-07", "2026-07-31"), ("2026-07-15", "2026-07"), ("2026-07-31", "2026-07-15")):
+            with self.assertRaises(sm.FetchError):
+                sm.load_rows([self.write("m.json", doc("billing", [], since=since, until=until))])
+
     def test_current_month_uses_today_as_expected_end(self):
         paths = [self.write("j.json", doc("jobs", [row("2026-10-08", "s", "self_hosted", 40)],
                                           since="2026-09-01", until="2026-10-10"))]

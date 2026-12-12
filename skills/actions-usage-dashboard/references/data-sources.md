@@ -1,6 +1,6 @@
 <!-- source: skills/actions-usage-dashboard/scripts（fetch_billing.py / fetch_jobs.py の実装）と .agents/skills/github-docs/references/rest-api/（billing/usage.md・overview/rate-limits.md・overview/permissions.md）。公式: https://docs.github.com/en/rest/billing/usage 、https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens 、https://docs.github.com/en/billing/reference/billing-reports 、https://docs.github.com/en/billing/reference/product-and-sku-names 、https://docs.github.com/en/billing/reference/actions-runner-pricing 、https://docs.github.com/en/billing/concepts/product-billing/github-actions 、https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs 、https://docs.github.com/en/rest/orgs/orgs -->
 <!-- 最終確認日: 2026-10-28 -->
-<!-- 取得状況: ✅ 実装と公式文書（docs.github.com）で確認済み: fine-grained token の権限名（実機は未検証。動作確認済みの経路は classic token の admin:org のみで、org 設定の書き込みを含む広いスコープ。使い終えたら失効させる）・run の再実行期間（初回実行から 30 日）・orgs/<org> でプランを含む全詳細を見る条件（owner。classic は admin:org、GitHub App は Organization plan 権限） / ⚠️ 未確認: billing usage の保持期間（本体ページに記載なし）、orgs/<org> の fine-grained PAT 用の権限、Actions の分数について請求画面と API の更新間隔・時差の公式記載（docs.github.com に見つからなかった）、billing manager が billing usage API を呼べるか、含有枠の消費の換算（定価 ÷ Linux 単価）の公式な明記（docs.github.com は倍率を明記せず SKU ごとの分単価だけを載せる。github.blog の FAQ と #221 の実測は定価換算を支持する）、arm64・slim・GPU の SKU が含有分を消費するか、使用量 CSV のセルフホスト SKU の名前の一覧（公式の SKU 一覧に無い。実 CSV で `actions_self_hosted_linux` を観測しただけ）、larger runner など写像表に無い SKU の API 表記、`actions_macos` と API の `Actions macOS 3-core` の単価の一致（実データでの照合は未実施） / 実 org の使用量 CSV での確認済み: 公式のフィールド表の列名で読み込めること、SKU 表記が API と違うこと、セルフホストの SKU 行があること、username が `dependabot[bot]` の行の多くが通常のワークフローであること（#228 の後続）、Dependabot の更新ジョブを dependabot_free に分けて含有枠から除けること（2026-10-28。#232 の後）、請求画面が削除済みリポジトリの区分不明分を含有枠に数えること（2026-10-28。#221） -->
+<!-- 取得状況: ✅ 実装と公式文書（docs.github.com）で確認済み: fine-grained token の権限名（実機は未検証。動作確認済みの経路は classic token の admin:org のみで、org 設定の書き込みを含む広いスコープ。使い終えたら失効させる）・run の再実行期間（初回実行から 30 日）・orgs/<org> でプランを含む全詳細を見る条件（owner。classic は admin:org、GitHub App は Organization plan 権限） / ⚠️ 未確認: billing usage の保持期間（本体ページに記載なし）、orgs/<org> の fine-grained PAT 用の権限、Actions の分数について請求画面と API の更新間隔・時差の公式記載（docs.github.com に見つからなかった）、billing manager が billing usage API を呼べるか、含有枠の消費の換算（定価 ÷ Linux 単価）の公式な明記（docs.github.com は倍率を明記せず SKU ごとの分単価だけを載せる。github.blog の FAQ と #221 の実測は定価換算を支持する）、arm64・slim・GPU の SKU が含有分を消費するか、使用量 CSV のセルフホスト SKU の名前の一覧（公式の SKU 一覧に無い。実 CSV で `actions_self_hosted_linux` を観測しただけ）、larger runner など写像表に無い SKU の API 表記、larger runner の jobs API の `runner_name` が `GitHub Actions <id>` の形か（セルフホスト判定の除外条件の前提。標準ランナーだけ実データで確認済み）、`actions_macos` と API の `Actions macOS 3-core` の単価の一致（実データでの照合は未実施） / 実 org の使用量 CSV での確認済み: 公式のフィールド表の列名で読み込めること、SKU 表記が API と違うこと、セルフホストの SKU 行があること、username が `dependabot[bot]` の行の多くが通常のワークフローであること（#228 の後続）、Dependabot の更新ジョブを dependabot_free に分けて含有枠から除けること（2026-10-28。#232 の後）、請求画面が削除済みリポジトリの区分不明分を含有枠に数えること（2026-10-28。#221） -->
 
 # データ源と換算式
 
@@ -34,6 +34,7 @@
 - billing の `day` は明細の `date` を UTC に直した日。対象月でない明細は捨てる
 - jobs の `day` は job の `started_at` の UTC 日
 - 期間の指定は billing が `--since` / `--until`（`YYYY-MM`、`--until` の上限は UTC の当月）、jobs が `--since`（`YYYY-MM-DD`）
+- 出力の `since` / `until` は取得済みの範囲を表し、消費側（summarize.py・ダッシュボード）は範囲外を 0 でなく未取得と読む。billing は API 経路と、指定期間の全日に明細がある使用量 CSV では月（`YYYY-MM`）。月の途中の分しか無い CSV（例: 7/15〜31 だけ）は、指定月ではなく実際に明細がある日付（`YYYY-MM-DD`、指定期間の外の日は含めない）で出す。月で出すと未取得の分が「取得済み・利用ゼロ」と読まれ、月初の欠損なしとして残量・消費割合が確定値になるため。実際の範囲が指定期間の一部だけのときは `warnings` にも出る。明細が無い日が月初・月末に続くだけの CSV も同じ扱いになり、その場合は月初・月末が欠ける旨の警告が出る（利用ゼロの日と未取得は CSV だけでは区別できない）
 - billing の期間は最大 24 か月（since から until まで）。超えると gh を呼ばずに終了コード 1 で終わる。24 は同系エンドポイント（ai_credit / premium_request / usage/summary）の公式記載「過去 24 か月のみ」に合わせた値である。usage 本体のページ（rest/billing/usage）には保持期間の記載が無く、**未確認**（確認日 2026-10-24）。billing-reports の「集計レポートは最大 1 年・詳細レポートは最大 31 日」は Web UI のレポート期間で、API の保持期間ではない
 - summarize.py の rows 入力は 8 MB 以下（build_dashboard.py と同じ。超えると終了コード 1）。グラフは 744 日（24 か月 x 31 日）を超えると描画せず警告を出す
 
@@ -152,6 +153,7 @@ Windows や macOS のように単価が高い SKU は、定価を Linux 単価�
 | 上記以外で unknown がある | X 分以上（下限。区分不明あり） | `lower_bound: true`、`approximate: false` | 不明 |
 | 上記以外（unknown なし・分類なし） | 確定値 | どちらも false | 確定値 |
 
+- 対象月に対して billing の取得期間が一部だけ（月初または月末が欠ける。`head_missing` / `tail_missing`）のとき、残量・割合は確度にかかわらず不明（`remaining` / `ratio` が null）にする。未取得の分が欠けた quota から出すと確定値に見えるため。超過分は下限として出す（「以上」）。ダッシュボード雛形の partial と同じ扱い
 - 「下限」が成り立つのは、quota が構造上 0 の既定モード（非有料分がすべて unknown）で、unknown 分だけ少なく数えている場合に限る
 - `--assume-current-visibility` で分類した quota は、現在の公開範囲と「定価 ÷ Linux 単価」の換算に依存する。上振れも下振れもあり得るため概算とし、下限とは言わない
 - `fetch_billing.py` は出力のトップレベルに `assume_current_visibility`（真偽値）を記録する。旧形式の文書（キーなし）は行の内容で判定し、included / public_free 行があれば概算に倒す。値が真偽値以外なら `summarize.py` は止まる
@@ -227,20 +229,23 @@ Windows や macOS のように単価が高い SKU は、定価を Linux 単価�
 
 ### 判定と集計
 
-- `labels` に `self-hosted` を含み、`status` が `completed` で、`started_at` と `completed_at` が正しい時刻の job だけを数える
+- セルフホストの job は、次のどちらかを満たすものとする（`is_self_hosted`）。そのうち `status` が `completed` で、`started_at` と `completed_at` が正しい時刻の job だけを数える
+  - `labels` に `self-hosted` を含む
+  - `runner_group_id` が正の整数で、`runner_name` が `GitHub Actions` で始まらない。ランナー登録時に `NO_DEFAULT_LABELS` で既定ラベルを外したセルフホストは `self-hosted` ラベルを持たず、ラベルだけの判定では漏れるため。GitHub ホストの標準ランナーは `runner_group_id` が 0・`runner_group_name` が `GitHub Actions`・`runner_name` が `GitHub Actions <id>` で、実際の jobs API の応答で確認した（確認日 2026-12-12）。未割り当ての job（queued は id 0・空名、skipped は null）でラベルも無いものは数えない
 - 分数は `completed_at - started_at` をそのまま使い、丸めない
 - 行は日 × リポジトリ × `runner_group_name` の単位。グループ名が無ければ `(unknown)` にする
 - 金額系の列と `quota_minutes` は 0、`charge_class` は `self_hosted`
 
 ### 二重計上を避ける理由
 
-独自のランナーグループに置いた GitHub ホストの larger runner は `self-hosted` ラベルを持たず、billing usage に載る。
-そのため判定はラベルだけで行い、グループ名から推定しない。GitHub ホストの job は jobs 側で行にしない。
+独自のランナーグループに置いた GitHub ホストの larger runner は `self-hosted` ラベルを持たず、`runner_group_id` も正になり得るが、billing usage に載る。
+そのため `runner_group_id` が正でも、`runner_name` が `GitHub Actions` で始まるものはセルフホストにしない。GitHub ホストの job は jobs 側で行にしない。
+⚠️ larger runner の `runner_name` が `GitHub Actions <id>` の形であることは、実データで未確認（標準ランナーだけ確認した）。形が違うと larger runner がセルフホストとして二重に数えられるため、larger runner を使う org では billing の SKU と jobs の `runner_group` の分数を突き合わせる
 
 ### 取得範囲と上限
 
 - 対象はアーカイブを除く org の全リポジトリ
-- run は `created>=since` で絞る。`--since` より前に作られた run を再実行した分は取れない（更新日での絞り込みが無い）
+- 出力は job の開始日（`started_at` の UTC 日）が `--since` 以後のものだけで、runs API は作成日でしか絞れない。期間開始前に作られ、キュー待ち・承認待ちのあと期間内に開始した job や再実行分を拾うため、runs 一覧は `--since` の `RELIST_WINDOW_DAYS`（45）日前以後に作られた run から取る（初回は 45 日分だけ一覧が増える）。それより前に作られた run の期間内の job は取れないので、出力の `warnings` に取得範囲（一覧の下限日）と欠損の可能性を常に載せる（更新日での絞り込みが無い）。推定モードは一覧を広げず `--since` から取り、推定の母集団・抜き取り・`estimate` の件数にも作成日が `--since` より前の run を入れない（期間前に作られた run の期間内の job はキャッシュ済みの分だけ含み、その旨を警告に載せる）。作成日が読めない run は母集団に入れ、推定不能として数える
 - runs の検索結果は 1,000 件が上限。超えたときは期間を日単位で二分して取り直し、1 日でも超えるときはその日を UTC の時刻範囲（`created=YYYY-MM-DDTHH:MM:SSZ..YYYY-MM-DDTHH:MM:SSZ`）で秒単位に二分して取り直す。二分した 2 区間は境界の 1 秒を共有し（欠落なし・重複は run id で除く）、日の終端は翌日 00:00:00Z とする。区間が 60 秒以下でも超えるときだけ、出力の `warnings` に区間（`<開始>..<終了>`）が載る。二分する内部ノードは 1 ページ目で打ち切る。1 日の検索は葉 2,048 個（60 秒以下まで二分）・計 4,095 回が最大で（ページ呼び出しは最大 22,527 回）、通常は数回で済む
 - 2 回目以降の runs 一覧は、リポジトリごとに `created>=from` から取る。`from` は「実行日 - 45 日」「処理後も未登録の run（未完了・再実行中・不正 job）の作成日」「1,000 件上限で欠けた日（時刻区間の場合はその日）」の最小値。45 日は run を再実行できる期間（公式: 初回実行から 30 日まで。出典節）に余裕を持たせた値で、窓内の再実行を取りこぼさない。30 日や 31 日に絞らない理由は、公式の起点が「初回実行」で、一覧の絞り込みに使う作成日より遅れ得るため（セルフホストのキュー待ち・fork PR の承認待ちなど）。作成から開始までの遅れが「窓 - 30 日」を超えると、settled 後の再実行を取りこぼして分数が過少になる。`test_fetch_jobs.py` が 31 日未満への縮小を検出する。`--since` を前回より過去にしたときと、cursor が無いリポジトリは全期間を一覧する。一覧から外れた古い run も、出力はキャッシュ済みの履歴から作るので集計に残る
 - リポジトリ数の上限オプションは設けない。一部のリポジトリを黙って落とした rows が「org 全体」として読まれるため。短くしたいときは `--since` を使う
@@ -249,10 +254,10 @@ Windows や macOS のように単価が高い SKU は、定価を Linux 単価�
 ### キャッシュ
 
 - 置き場所は `<--cache>/jobs-cache-<org>.json`
-- jobs を取り終えた完了済みの run だけを登録する。`--since` より前に作られた run は実行時に削除する
-- run エントリに job 件数の記録 `jobs`（`hosted`・`self_hosted`。job id で重複除去した件数で、`self_hosted` は未完了・時刻不正・0 分の job も数える）を持つ。推定モードの 0 分組の打ち切りの根拠にする（#227）。キャッシュの版 `schema_version` は 2 で、版 1（`jobs` 無し）は壊れ扱いにせず読み込み時に 2 へ移行する。旧版のスクリプトは版 2 を読めない（戻すならキャッシュファイルを削除して取り直す）。出力文書の `schema_version` は 1 のまま
+- jobs を取り終えた完了済みの run だけを登録する。作成日が一覧の下限（`list_since`。全件取得は `--since` の 45 日前、推定モードは `--since`）より前で、`--since` 以後の日（`agg[].day`）を持たない run は実行時に削除する。下限以後に作られた run は、期間前でも残す（消すと未登録扱いになり、毎回 jobs を取り直すため）。期間内に開始した job を持つ run は、古くても履歴として残す
+- run エントリに job 件数の記録 `jobs`（`hosted`・`self_hosted`。job id で重複除去した件数で、`self_hosted` は未完了・時刻不正・0 分の job も数える）を持つ。推定モードの 0 分組の打ち切りの根拠にする（#227）。キャッシュの版 `schema_version` は 3。版 3 はセルフホストの判定と一覧の取得範囲を改めた版で、版 1・2 のキャッシュは、GitHub ホスト扱いにした job にセルフホストが混じり得る。実測履歴は一覧から消えた run の分も集計に残す契約なので、`runs` は捨てない。壊れていないことを確かめたうえで、誤分類の可能性がある run（`jobs` 記録が無い、または `hosted` が 1 以上）に `legacy: true` を付け、一覧に出たものから取り直して置き換える（`cursor` / `listing` は捨てて一覧を全期間から取り直す。stderr に通知する。`legacy` の run は 0 分の証拠にしない）。一覧から消えた・窓の外にある等で取り直せなかった `legacy` の run は旧判定の値のまま集計に残り、件数を `warnings` に出す。旧版のスクリプトは版 3 を読めない（戻すならキャッシュファイルを削除して取り直す）。出力文書の `schema_version` は 1 のまま
 - 中断時は run 一覧を `listing` に保存する。同じ UTC 日に同じ `--since` で再実行すると続きから取る
-- `cursor` にリポジトリごとの「次回の一覧の下限候補」（`since` と `from`）を持つ。成功時に作り直し、今回の対象外のリポジトリの分は捨てる。検証は他のキーと同じく非信頼入力として行う
+- `cursor` にリポジトリごとの「次回の一覧の下限候補」（`since` と `from`）を持つ。`since` は一覧の下限（`list_since`。全件取得は `--since` の 45 日前、推定モードは `--since`）。成功時に作り直し、今回の対象外のリポジトリの分は捨てる。検証は他のキーと同じく非信頼入力として行う
 - 進捗を出すたび（`--progress-interval` 秒ごと、既定 30）にキャッシュを保存する（checkpoint）。外部から kill されても、それまでの取得が残る
 - キャッシュは信頼しない入力として検証し、壊れていれば止まる
 - 消し方は `jobs-cache-<org>.json` のファイル 1 つだけを削除する（ディレクトリごとは消さない）。次回は全件を取り直す
@@ -280,7 +285,7 @@ Windows や macOS のように単価が高い SKU は、定価を Linux 単価�
 
 - 推定値を `cache["runs"]` に入れない理由: 入れると、後続の実行が取得済みと誤認して実測へ置き換わらず、cursor も縮んでしまう
 - 推定区分の run は `cache["runs"]` に無いので、cursor の `from` はその作成日まで戻る。次回の実行（全件でも推定でも）が一覧し直すための正しい挙動で、不具合ではない
-- 推定モードを繰り返すと、毎回の抜き取りが実測としてキャッシュに積まれ、全件取得へ少しずつ近づく
+- 推定モードを繰り返しても、実測は増えない。抜き取る run は組の完了 run の並び（作成日と id）だけで決まり、同じ run が毎回選ばれてキャッシュに当たるため、新しい jobs 取得は起きない。追加で取得が起きるのは、組に新しい完了 run が増えて抜き取り位置が変わったとき、`--sample-runs` を増やしたとき、キャッシュが空のとき、未登録の run が完了したときに限る。実測を増やすには、`--estimate` なしの全件取得に切り替える
 - `listing` の要素に `workflow_id`（正の整数か null）を持つ。旧版の listing（キー無し）は壊れ扱いにせず、推定モードでは該当リポジトリの一覧を取り直す
 - 出力: 推定モードのときだけトップレベルに `estimate` を足す。全件取得の出力には無い。値は数値と固定文字列だけ
 
@@ -297,7 +302,7 @@ Windows や macOS のように単価が高い SKU は、定価を Linux 単価�
   - workflow 内のばらつき: 条件付き job・matrix・`paths` による job の有無で、run ごとの分数が大きく変わる
   - 母集団は完了 run 全体: cancelled・failure など短く終わった run も同じ平均に入る
   - K が小さいほど外れ値の影響が大きい
-  - 0 分組の打ち切り: 試し取りの 3 run が GitHub ホストの job だけで、キャッシュにそれ以外のセルフホストの記録が無い組は、K ≥ 4 で 0 分と推定される（過少）。初回の推定ではキャッシュに試し取りの記録しか無いので、試し取り以外の位置にだけセルフホスト分がある組は依然として打ち切られ得る。推定モードや全件取得を繰り返して記録が積まれると、その組は打ち切られなくなる（#227）。打ち切った run 数は `zero_runs` で分かる
+  - 0 分組の打ち切り: 試し取りの 3 run が GitHub ホストの job だけで、キャッシュにそれ以外のセルフホストの記録が無い組は、K ≥ 4 で 0 分と推定される（過少）。初回の推定ではキャッシュに試し取りの記録しか無いので、試し取り以外の位置にだけセルフホスト分がある組は依然として打ち切られ得る。推定モードを繰り返しても、試し取りと抜き取りは同じ run を選ぶので記録は増えず、誤って 0 分とした組は打ち切られたまま残る。`--estimate` なしの全件取得で組の全 run の記録が積まれると、その組は打ち切られなくなる（#227）。打ち切った run 数は `zero_runs` で分かる
   - 期間途中のランナー移行: 抜き取りを分散させて和らげるが、組の平均は期間全体に広がる
   - 旧 attempt 残し（再実行で完了した run）: 推定せず旧 attempt の値を使うため過少になり得る
   - 推定不能（抜き取りが全て不正 job、または作成日が不正）: 0 分として数えるため過少になる（`unestimated_runs`）
@@ -538,7 +543,7 @@ K ≥ 4 で残る打ち切りのリスク（起きたときの損失は最大で
 ### レート制限と終了コード
 
 - `gh api rate_limit` の `resources.core.remaining` を、run やリポジトリの境目で、API 呼び出し 25 回ごと（`--rate-check-every`）に確認する
-- 残りが `--min-remaining`（既定 200）を下回ったら、キャッシュを保存して終了コード 3 で止まり、`--out` は書かない。reset 後に同じコマンドで再実行すると続きから取る
+- 残りが `--min-remaining`（既定 200）を下回ったら、キャッシュを保存して終了コード 3 で止まり、`--out` は書かない。reset 後に同じコマンドで再実行すると続きから取る。キャッシュを保存できなかったとき（書き込み権限・空き容量）は、再開できないので 3 ではなく終了コード 1 で止まる（時間上限の 4 も同じ）
 - `--max-seconds N`（既定 0 = 無制限）に達したら、run / リポジトリの境目でキャッシュを保存して終了コード 4 で止まり、`--out` は書かない。待たずに同じコマンドを再実行してよい。一覧と jobs のそれぞれで 1 単位は処理してから止まるため、小さな値でも再実行を重ねれば必ず前進する
 - 一時的な 5xx（HTTP 500〜599）は `--retries`（既定 3、0〜10）回まで、`--retry-wait`（既定 5 秒、0〜60）から始まる指数バックオフ（5・10・20 秒。1 回 60 秒上限）で再試行する。対象は fetch_jobs.py の runs / jobs / `rate_limit` / リポジトリ一覧の全呼び出し（すべて GET で冪等）。4xx（403 の secondary rate limit・429 を含む）、レート制限（終了コード 3）、タイムアウトは再試行しない。上限まで 5xx が続くと `gh api 失敗（HTTP 502・5xx を 3 回再試行しても回復しない）` で終了コード 1。再試行の待ちは `--max-seconds` の予算の外で、その上に乗る（予算は境目でしか見ないため）。5xx の判定は gh の stderr の `HTTP <3 桁>` に基づく。4xx の形式は実測したが、実機の 5xx は未検証
 - 進捗は stderr に数値だけの行（`進捗: runs 一覧 k/N リポジトリ・API 呼び出し C・経過 S 秒`、`進捗: jobs 取得 k/M run ...`）を出す。リポジトリ名は出さない
@@ -549,8 +554,8 @@ K ≥ 4 で残る打ち切りのリスク（起きたときの損失は最大で
 |---|---|
 | 0 | 成功 |
 | 1 | 失敗（`--out` は書かない。5xx の再試行上限超過を含む） |
-| 3 | レート制限の残量不足で中断（jobs のみ。キャッシュ保存済み。reset 後に再実行） |
-| 4 | `--max-seconds` の時間上限で中断（jobs のみ。キャッシュ保存済み。すぐに再実行してよい） |
+| 3 | レート制限の残量不足で中断（jobs のみ。キャッシュ保存に成功したときだけ。reset 後に再実行） |
+| 4 | `--max-seconds` の時間上限で中断（jobs のみ。キャッシュ保存に成功したときだけ。すぐに再実行してよい） |
 
 ## 必要な権限
 
@@ -590,7 +595,7 @@ K ≥ 4 で残る打ち切りのリスク（起きたときの損失は最大で
 - `dash.data(id).meta` に値が入るのは、query dataset の `dash.loader` が `meta` を返したときだけで、`kind: "file"` の dataset では使えない
 - したがって fetch 出力のトップレベルの `since` / `until` / `warnings` / `estimate` / `assume_current_visibility` / `generated_at` はそのままではページに届かない
 - そこで source ごとに付帯情報の dataset を 1 つ対応させる（`billing` ↔ `billing_meta`、`jobs` ↔ `jobs_meta`）。build_dashboard が検証済みの rows 文書から `meta-<source>.json` を作る。行は `{"source": "billing"|"jobs", "kind": "since"|"until"|"warning"|"estimate"|"estimate_budget_runs"|"estimate_zero_groups"|"estimate_zero_runs"|"assume_current_visibility", "value": "<文字列>"}`
-  - `since` / `until`: 1 行ずつ（billing は `YYYY-MM`、jobs は `YYYY-MM-DD`）
+  - `since` / `until`: 1 行ずつ（billing は `YYYY-MM`、jobs は `YYYY-MM-DD`。ただし月の途中の分しか無い使用量 CSV の billing は実際に明細がある日付の `YYYY-MM-DD`。月どうし・日どうしの組だけを受理する）
   - `warning`: `warnings` の文字列要素を先頭から最大 20 件。制御文字を除き 300 字で切る
   - `estimate`: 文書の `estimate` がオブジェクトのときだけ 1 行（`value` は `"true"`）
   - `estimate_budget_runs` / `estimate_zero_groups` / `estimate_zero_runs`: jobs 文書の `estimate` に同名キーがあるときだけ 1 行ずつ（`value` は 10 進の整数文字列。bool 以外の 0〜10^9 の整数でなければ build_dashboard は止まる。`method` 等の文字列は渡さない）
