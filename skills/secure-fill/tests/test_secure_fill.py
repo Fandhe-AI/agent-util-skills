@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""secure_fill.py の純粋関数の回帰テスト（標準ライブラリだけで動く）。
+
+CI（ci.yml の skill-tests ジョブ）で `python3 -I -B -m unittest discover` により実行される。
+cryptography・websockets を要する処理（暗号化・CDP）はここでは扱わない。値はすべて公開のテスト値。
+"""
+import os
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
+
+import secure_fill as sf  # noqa: E402
+
+
+class OriginTest(unittest.TestCase):
+    def test_normalize(self):
+        self.assertEqual(sf.normalize_origin("https://Example.com/login?x=1"), "https://example.com")
+        self.assertEqual(sf.normalize_origin("https://example.com:443/"), "https://example.com")
+        self.assertEqual(sf.normalize_origin("https://example.com:8443"), "https://example.com:8443")
+        self.assertEqual(sf.normalize_origin("http://127.0.0.1:8000/a"), "http://127.0.0.1:8000")
+        self.assertEqual(sf.normalize_origin("http://[::1]:9000"), "http://[::1]:9000")
+
+    def test_reject(self):
+        for bad in ("http://example.com", "ftp://example.com", "https://user:pw@example.com",
+                    "javascript:alert(1)", "", "https://", "https://example.com:99999"):
+            with self.assertRaises(sf.SecureFillError, msg=bad):
+                sf.normalize_origin(bad)
+
+    def test_loopback(self):
+        self.assertTrue(sf.is_loopback_host("localhost"))
+        self.assertTrue(sf.is_loopback_host("127.0.0.5"))
+        self.assertTrue(sf.is_loopback_host("[::1]"))
+        self.assertFalse(sf.is_loopback_host("192.0.2.1"))
+        self.assertFalse(sf.is_loopback_host("localhost.example.com"))
+
+
+class CardTest(unittest.TestCase):
+    def test_card_digits(self):
+        self.assertEqual(sf.card_digits("4242 4242 4242 4242"), "4242424242424242")
+        with self.assertRaises(sf.SecureFillError):
+            sf.card_digits("4242424242424241")
+        with self.assertRaises(sf.SecureFillError):
+            sf.card_digits("abcd")
+
+    def test_exp(self):
+        self.assertEqual(sf.parse_exp("1/30"), ("01", "2030"))
+        self.assertEqual(sf.parse_exp("12/2031"), ("12", "2031"))
+        for bad in ("13/30", "0/30", "1230", ""):
+            with self.assertRaises(sf.SecureFillError):
+                sf.parse_exp(bad)
+
+    def test_cvc(self):
+        self.assertEqual(sf.validate_cvc("123"), "123")
+        with self.assertRaises(sf.SecureFillError):
+            sf.validate_cvc("12a")
+
+
+class TotpTest(unittest.TestCase):
+    # RFC 6238 付録 B の SHA1 のテストベクタ（secret は ASCII の "12345678901234567890"）
+    SECRET = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+
+    def test_rfc6238(self):
+        for at, code in ((59, "94287082"), (1111111109, "07081804"), (20000000000, "65353130")):
+            self.assertEqual(sf.totp(self.SECRET, at=at, digits=8), code)
+
+    def test_secret(self):
+        self.assertEqual(sf.normalize_totp_secret("gezd gnbv gy3t qojq"), "GEZDGNBVGY3TQOJQ")
+        with self.assertRaises(sf.SecureFillError):
+            sf.normalize_totp_secret("not base32 !!")
+
+
+class LabelTest(unittest.TestCase):
+    def test_label(self):
+        self.assertEqual(sf.validate_label("demo-login_1"), "demo-login_1")
+        for bad in ("", "-x", "a b", "x" * 65, "a;b"):
+            with self.assertRaises(sf.SecureFillError):
+                sf.validate_label(bad)
+
+    def test_service(self):
+        with self.assertRaises(sf.SecureFillError):
+            sf.validate_service("svc -w x")
+
+
+class CdpEndpointTest(unittest.TestCase):
+    def test_remote_needs_flag(self):
+        with self.assertRaises(sf.SecureFillError):
+            sf.check_cdp_host("http://192.0.2.10:9222", allow_remote=False)
+        with self.assertRaises(sf.SecureFillError):
+            sf.check_cdp_host("http://192.0.2.10:9222", allow_remote=True)
+        sf.check_cdp_host("https://192.0.2.10:9222", allow_remote=True)
+        sf.check_cdp_host("wss://192.0.2.10:9222/devtools/page/X", allow_remote=True)
+        sf.check_cdp_host("ws://127.0.0.1:9222/devtools/page/X", allow_remote=False)
+
+    def test_ws_direct(self):
+        url = "ws://127.0.0.1:9222/devtools/page/ABC"
+        self.assertEqual(sf.resolve_cdp(url, False), (url, True))
+        with self.assertRaises(sf.SecureFillError):
+            sf.resolve_cdp("file:///etc/passwd", False)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -10,7 +10,7 @@ Fandhe-AI/actions の reusable workflow を `@latest` で呼び出す wrapper）
 `security.md`）を参照し、本書は重複させずレビュー判定基準に絞る。
 
 本リポジトリは `create-html-report` / `setup-firebase-hosting` / `create-pitch-deck` /
-`create-design-doc` / `setup-github-pages` / `actions-usage-dashboard` の 6 スキルを
+`create-design-doc` / `setup-github-pages` / `actions-usage-dashboard` / `secure-fill` の 7 スキルを
 `npx skills add Fandhe-AI/agent-util-skills` で**組織内の複数リポジトリへ配布する**上流
 ソースである。ここでの誤情報・危険なコマンド例・脆弱なコード例は導入先すべてへ伝播するため、
 通常のリポジトリより厳しい基準でレビューする。
@@ -104,6 +104,22 @@ Fandhe-AI/actions の reusable workflow を `@latest` で呼び出す wrapper）
   報告する変更（表示は未検証と明記する）、新規追加 dataset に「版の増加」を要求する等の比較不能な合格条件
   （型には成功を表す状態が無く、文書なしは合否を区別できず検証未確認として維持する）。テンプレートへの数値の埋め込み
 
+### Python（`skills/secure-fill/scripts/secure_fill.py`）
+
+- **値の露出（P0）**: パスワード・TOTP の secret・カード番号・CVC・名義を、引数・環境変数で受け取る変更、
+  標準出力・標準エラー・例外の本文・traceback・ログ・CDP の応答本文の表示へ出す変更。戻り値の JSON に件数と
+  origin 以外を足す変更
+- **注入式への値の埋め込み（P0）**: `Runtime.evaluate` / `Runtime.callFunctionOn` の式・関数の文字列へ値や
+  セレクタを埋め込む変更（値は `Input.insertText`、セレクタは `DOM.querySelectorAll` の引数だけで渡す）
+- **origin 確認の緩和（P0）**: 完全一致の比較を前方一致・ドメイン一致・ページの JS 由来の値へ変える変更、
+  入力直前の origin / loaderId の再確認を外す変更、http を loopback 以外へ広げる変更、origin・識別子を
+  AAD から外す変更
+- **承認の省略（P0）**: カードの `/dev/tty` での y/N の確認を外す・tty が無いときに通す変更、確認の前に復号する変更
+- **鍵・保管の弱体化（P0）**: 鍵を argv で渡す変更、記録した鍵の方式から黙って別の方式へ切り替える変更、
+  DB（0600）・ディレクトリ（0700）の権限を緩める変更、AES-GCM 以外・nonce の再利用
+- **宛先の緩和（P1）**: `--cdp` の loopback 限定を既定で外す変更、パスワードを `type=password` 以外の欄へ入れる変更
+- **送信の追加（P1）**: フォームの送信・クリックを `fill` に足す変更
+
 ### 共通
 
 - **秘密情報の混入（P0）**: 実 API キー・実トークン・内部 URL を SKILL.md・references・
@@ -150,7 +166,7 @@ Fandhe-AI/actions の reusable workflow を `@latest` で呼び出す wrapper）
   （修正は上流リポジトリへ、または `contribute-skill` 経由で行う）
 - **symlink 構造の整合（P1）**: `.claude/skills/<name>` は自前スキル（`create-html-report` /
   `setup-firebase-hosting` / `create-pitch-deck` / `create-design-doc` / `setup-github-pages` /
-  `actions-usage-dashboard`）なら `../../skills/<name>` へ、vendored スキルなら
+  `actions-usage-dashboard` / `secure-fill`）なら `../../skills/<name>` へ、vendored スキルなら
   `../../.agents/skills/<name>` へのシンボリックリンクである。`create-skill` / `create-agent`
   のみリポジトリ管理スキルとして実ディレクトリを許容する。この対応関係を崩す変更・リンク切れは
   指摘する

@@ -1,0 +1,135 @@
+---
+name: secure-fill
+description: >
+  ログイン情報（ID・パスワード・TOTP）とクレジットカードを暗号化して手元に保管し、値を LLM に見せずに
+  ブラウザのフォームへ自動入力する。ラベルと CDP（Chrome DevTools Protocol）の入力先だけを受け取り、
+  origin の完全一致を確かめて DOM.focus + Input.insertText で入れる（送信はしない）。
+  「ログインを自動入力して」「パスワードを見せずに入力して」「カード情報をフォームに入れて」
+  「認証情報を保管して」で使用。Claude Code・OpenClaw・Playwright MCP / Chrome の CDP 向け。
+model: sonnet
+user-invocable: true
+argument-hint: "fill <label> --cdp http://127.0.0.1:<port> [--target <url>] [--totp]"
+---
+
+# secure-fill
+
+組み込みの保管庫（vault）を持たないエージェントのために、ログイン情報とカードを手元の暗号化 DB に置き、ラベルとブラウザの CDP エンドポイントだけでフォームへ入力する。値はエージェントの会話・コマンドの引数・出力に出ない。
+
+- 実体: `scripts/secure_fill.py`（Python 3。依存は `scripts/requirements.txt` の cryptography と websockets だけ）
+- 守れること・守れないこと: [references/threat-model.md](references/threat-model.md)
+
+## 大原則
+
+- **値（パスワード・TOTP の secret・カード番号・CVC）をチャットに書かせない・エージェントに尋ねない。** 利用者がチャットに値を書こうとしたら止め、下の「登録」を端末で行うよう案内する。
+- **登録（`add`）は人が自分の端末で行う。** エージェントは `add` を実行しない。値は隠し入力か stdin だけで受け取り、引数・環境変数では受け取らない。
+- エージェントが行ってよいのは `list`（メタデータだけ）と `fill`（ログイン）だけ。**カードの `fill` は人が端末で実行する。** 端末（`/dev/tty`）での y/N の確認が要り、tty の無い実行は拒否されるが、これは運用上の歯止めであって技術的な強制ではない（擬似端末を作れるエージェントは自分で `y` を返せる）。
+- `fill` は送信しない。送信ボタンを押すかどうかは、エージェントか人が画面を見て決める。
+
+## 使い方
+
+### 準備（初回だけ・人が端末で行う）
+
+```bash
+python3 -m venv ~/.local/share/secure-fill/venv
+~/.local/share/secure-fill/venv/bin/pip install -r <skill-dir>/scripts/requirements.txt
+alias secure-fill="$HOME/.local/share/secure-fill/venv/bin/python3 <skill-dir>/scripts/secure_fill.py"
+```
+
+`<skill-dir>` はこのスキルの導入先（例: `.claude/skills/secure-fill`・`.agents/skills/secure-fill`）に読み替える。
+
+### 登録（人が端末で行う）
+
+```bash
+secure-fill add login example-login --origin https://login.example.com --identifier user@example.com
+secure-fill add login example-2fa --origin https://login.example.com --identifier user@example.com --totp
+secure-fill add card personal-card --origin https://shop.example.com
+```
+
+- パスワード・TOTP の secret（Base32）・カード番号・有効期限（MM/YY）・CVC・名義は、隠し入力で尋ねられる。stdin がパイプなら、この順に 1 行ずつ読む（パスワード管理ツールの出力をパイプで流す用途）。パスフレーズ方式で `--passphrase-stdin` を付けたときは、1 行目がパスフレーズで、2 行目から値になる。
+- `--origin` は `https://host[:port]` に正規化して保存する。http は loopback（`localhost`・`127.0.0.1`・`::1`）だけ。
+- 同じラベルを置き換えるときは `--replace`。
+- カードの `--origin` は任意だが、付けない登録は `fill` で `--expect-origin <url>`（完全一致で比べる origin）が要る。決まった店で使うカードは `--origin` を付けて登録する。
+
+### 鍵の置き場所
+
+| 方式 | 選ばれる条件 | 鍵 |
+|------|-------------|----|
+| `keychain` | macOS（`security` がある） | 32 バイトの乱数をログインキーチェーンに保存（service 既定 `secure-fill`）。同じ OS ユーザーなら `security find-generic-password -w` で取り出せる |
+| `secret-tool` | Linux で `secret-tool`（Secret Service）がある | 同上を Secret Service に保存 |
+| `passphrase` | どちらも無い・`--key-mode passphrase` | パスフレーズから scrypt で作る（毎回の隠し入力。`--passphrase-stdin` で stdin の 1 行目） |
+
+- 方式は最初の `add` で決まり、DB に記録する。以後は記録した方式だけを使う（黙って別の方式へ切り替わらない）。
+- DB の既定は `~/.local/share/secure-fill/vault.db`（ファイル 0600・ディレクトリ 0700）。`--db` か環境変数 `SECURE_FILL_DB` で変えられる。値の列は AES-GCM で暗号化し、ラベル・種類・origin・識別子を AAD に含める（DB の origin を書き換えると復号できない）。
+
+### 一覧・削除
+
+```bash
+secure-fill list               # ラベル・種類・origin・識別子・TOTP の有無・カードの下 4 桁だけ（JSON）
+secure-fill rm example-login
+```
+
+## フロー（エージェントがログインを入力するとき）
+
+### Step 1: CDP を有効にしたブラウザを用意する
+
+エージェントが操作しているブラウザと同じものに `fill` する。
+
+- **Claude Code（Playwright MCP / Chrome の MCP）**: Chrome を CDP 付きで起動し、MCP をそのブラウザにつなぐ（Playwright MCP なら `--cdp-endpoint http://127.0.0.1:9222`）。
+
+  ```bash
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
+    --remote-debugging-port=9222 --user-data-dir="$HOME/.local/share/secure-fill/chrome-profile"
+  ```
+
+  `--user-data-dir` には既定以外のプロファイルを指定する（Chrome 136 以降は既定のプロファイルでは `--remote-debugging-port` が効かない。普段使いのプロファイルの Cookie を CDP に晒さないためにも分ける）。
+- **OpenClaw**: 使っているブラウザの CDP エンドポイント（`http://127.0.0.1:<port>`）を同じ要領で渡す。
+- **汎用**: CDP を話す任意のブラウザ（Chrome・Chromium・Edge）。`http://host:port` か、タブの `ws://…/devtools/page/<id>` を渡す。
+
+### Step 2: ログインページを開き、ラベルを確かめる
+
+エージェントは通常どおりログインページへ移動する。登録済みのラベルは `secure-fill list` で確かめる（値は出ない）。
+
+### Step 3: 入力する
+
+```bash
+secure-fill fill example-login --cdp http://127.0.0.1:9222
+secure-fill fill example-2fa --cdp http://127.0.0.1:9222 --totp          # TOTP も生成して入れる
+secure-fill fill example-login --cdp http://127.0.0.1:9222 --target https://login.example.com/signin
+```
+
+- タブは、`--target`（タブの id か URL の前方一致）が無ければ、登録の origin と同じ origin のタブが 1 つだけのときに選ぶ。
+- 欄はセレクタ（`--selector-identifier`・`--selector-password`・`--selector-totp`・`--selector-number`・`--selector-exp`・`--selector-exp-month`・`--selector-exp-year`・`--selector-cvc`・`--selector-name`）で指定できる。省略すると `autocomplete` 属性・`type`・`name`/`id` から推定する。
+- パスワードは `input[type=password]` にだけ入れる。見つかった欄から入れ、ID だけ・TOTP だけのページでもよい。
+- 戻り値は `{"filled": N, "origin": "...", "identifier_filled": true|false}` だけ。`N` が 0 なら終了コード 1。
+
+### Step 4: 送信する
+
+`fill` は送信しない。エージェントが送信ボタンを押す（または人が押す）。
+
+### カード（人が端末で実行する）
+
+```bash
+secure-fill fill personal-card --cdp http://127.0.0.1:9222 --target https://shop.example.com/checkout
+```
+
+端末に「カード <ラベル>（下 4 桁）を <origin> に入力します [y/N]」が出る。`y` のときだけ復号して入力する。`/dev/tty` が無い環境では拒否する。
+
+## 検証
+
+- `python3 -m py_compile scripts/secure_fill.py` が終了コード 0。
+- `python3 -I -B -m unittest discover -s tests -t tests -p 'test_*.py'` が全件 OK（origin の正規化・カード番号・有効期限・TOTP〔RFC 6238 のテストベクタ〕・ラベル・CDP の宛先の検査）。
+- 実ブラウザでの確認（一時ディレクトリの DB と `--key-mode passphrase`、または専用の `--keychain-service` を使い、終わったら消す）:
+  1. Chrome を `--headless=new --remote-debugging-port=<空きポート> --user-data-dir=<一時>` で起動し、`python3 -m http.server --bind 127.0.0.1` でテスト用のログインフォームを出す。
+  2. `add` → `list` → `fill` → `rm` を通し、`fill` の戻り値が `filled` ≥ 1・終了コード 0 であること、CDP で読んだ欄の値が登録した値と一致することを確かめる。
+  3. 登録の origin と違う origin（例: `127.0.0.1` で登録して `localhost` で開く）では、終了コード 1 で入力されないこと。
+  4. すべての標準出力・標準エラーと DB ファイルに、テスト用の値が 1 件も出ないこと。
+
+## 注意事項
+
+- このスキルが防ぐのは「値が LLM の文脈・履歴・ログに入ること」まで。入力した後の欄は、同じブラウザを操作するエージェントのスナップショット・スクリーンショット・JS の評価で読めてしまう（パスワード欄はアクセシビリティツリーに値が出ないが、ID やカード番号の欄は出うる）。カードを入れた後はスナップショットを撮らずに人が送信する。詳細は [references/threat-model.md](references/threat-model.md)。
+- 同じ OS ユーザーのプロセスは DB と鍵（キーチェーンの項目・パスフレーズの入力）を読める。エージェントを別ユーザー・コンテナで動かすなどの分離は利用者が行う。
+- `--cdp` は loopback だけを許す（CDP の WebSocket は平文で値が流れる）。別ホストのブラウザは SSH のトンネル（`ssh -L 9222:127.0.0.1:9222 host`）で loopback に引き込んで使う。`--allow-remote-cdp` は https / wss で直接つなぐときだけ使え、WebSocket の宛先が `--cdp` と同じであることも確かめる。
+- origin の確認は、`--cdp` の先が本物のブラウザであることを前提にする。同じ端末で偽の CDP サーバーを立てられるプロセスには、値を渡しうる（[references/threat-model.md](references/threat-model.md)）。
+- 対象は main frame の `input` / `textarea` だけ。別 origin の iframe（決済代行の埋め込みフォームなど）・`select` の有効期限・Shadow DOM の中の欄には入れない。
+- エラーは固定の文言と例外の型名だけを出し、例外の本文・traceback・CDP の応答本文は出さない。
+- このスキルはネットワーク越しの操作として CDP（既定は loopback）への接続を必須とし、既定の保管先はワークスペース外（`~/.local/share/secure-fill/`・OS の鍵の保管庫）である。依存の導入（`pip install`）だけインターネットへの接続を要する。

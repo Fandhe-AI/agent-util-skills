@@ -1,11 +1,11 @@
 # スキルのネットワーク・sandbox 実行要件
 
-本リポジトリが上流ソースとして管理する `skills/` 配下の 6 スキルについて、ネットワーク
+本リポジトリが上流ソースとして管理する `skills/` 配下の 7 スキルについて、ネットワーク
 越しの操作を要するか・sandbox（ネットワーク制限下の実行環境）で完走できるかをまとめる。
 `create-html-report` / `setup-firebase-hosting` の判定は移設元
 [Fandhe-AI/agent-cli-skills](https://github.com/Fandhe-AI/agent-cli-skills) の
 `docs/sandbox-tls.md` に記載された値を引き継ぐ。`create-pitch-deck` / `create-design-doc` /
-`setup-github-pages` / `actions-usage-dashboard` は本リポジトリで新規に作成したスキルのため、継承元を持たず本ファイルが判定の正典となる。
+`setup-github-pages` / `actions-usage-dashboard` / `secure-fill` は本リポジトリで新規に作成したスキルのため、継承元を持たず本ファイルが判定の正典となる。
 
 ## 判定一覧
 
@@ -17,6 +17,7 @@
 | `create-design-doc` | 一部要 | 生成・検証（`scripts/capture_screenshot.py` / `scripts/check_overflow.py`）は Playwright（Chromium）を起動するローカル処理でページロード時の外部通信は行わない。初回の venv セットアップ（`pip install playwright` と `playwright install chromium` のブラウザ本体ダウンロード、100MB超）のみネットワークを要する |
 | `actions-usage-dashboard` | 要 | `scripts/fetch_billing.py` が `gh api`（billing usage API と org のリポジトリ一覧）で github.com へのネットワークアクセスを必須とする（`--usage-csv` 指定時は billing usage API を呼ばず、リポジトリ一覧だけを `gh api` で取る）。`scripts/fetch_jobs.py` も `gh api`（`orgs/{org}/repos`・`repos/{o}/{r}/actions/runs`・`.../runs/{id}/jobs`・`rate_limit`）で同様に必須とし、`--cache` の指定先にキャッシュを書く。ワークスペース外への書き込みは `--out` / `--cache` の指定先次第。`scripts/summarize.py` は `--plan` 未指定時に `gh api orgs/<org>` でプラン名を取るためネットワークが必要（`--plan` 指定時は不要）で、ファイルは書かない |
 | `setup-github-pages` | 要 | `gh repo view`（既定ブランチ解決）・`cargo install --git`（github.com の fandhe-frontend の匿名取得）・`curl`（raw.githubusercontent.com の `LICENSE-MIT`）・`gh api`（Pages 設定の確認。新規構築では有効化も行う）・GitHub Actions デプロイのすべてがネットワーク必須。初期セットアップと FF_REV 更新時に github.com と raw.githubusercontent.com へのアクセスを要する |
+| `secure-fill` | 要 | `scripts/secure_fill.py fill` はブラウザの CDP エンドポイントへ接続する（既定は loopback だけを許し、`--allow-remote-cdp` で別ホストも許す）。インターネットへの接続は依存の導入（`pip install -r scripts/requirements.txt`）だけ。既定の保管先はワークスペース外（`~/.local/share/secure-fill/vault.db`・macOS のキーチェーン / Linux の Secret Service）で、`--db` / `SECURE_FILL_DB` の指定先にも書き込む |
 
 ## 判定値の意味
 
@@ -73,6 +74,14 @@
 - 初回セットアップ時および `FF_REV` が更新された場合に `tools/docs-site-gen/target/docs-site-install` へ docs-site をインストールする。`FF_REV` が変わらない場合のビルドはそのインストール済みバイナリを使う（`cargo install` は同一 rev の再インストールを省略する）。`--write-third-party` を付けると毎回 `LICENSE-MIT` を取得する
 - GitHub Actions（`pages.yml`）による自動デプロイもネットワーク越しの push 検知と権限検証を要する
 - SKILL.md 側の詳細は [../skills/setup-github-pages/SKILL.md](../skills/setup-github-pages/SKILL.md) の前提条件・ネットワーク要件を参照
+
+### secure-fill
+
+- `fill` は `--cdp` の CDP エンドポイント（`http://127.0.0.1:<port>` の `/json/version` と WebSocket）へ接続する。loopback への接続を遮る sandbox ではコマンド単位で sandbox を無効にする
+- 依存（cryptography・websockets）の導入だけインターネットへの接続を要する。導入済みなら以後は不要
+- 保管先は既定でワークスペース外（`~/.local/share/secure-fill/`）。鍵は OS の保管庫（`security` / `secret-tool`）に置くため、その操作もワークスペース外への書き込みになる
+- 値の登録（`add`）とカードの `fill` は人が端末で実行する（エージェントの実行対象ではない）
+- SKILL.md 側の詳細は [../skills/secure-fill/SKILL.md](../skills/secure-fill/SKILL.md) の「注意事項」節を参照
 
 ## 関連
 
