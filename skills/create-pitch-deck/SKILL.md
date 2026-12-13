@@ -19,7 +19,7 @@ tools: [Bash, Read, Write, Glob, Grep]
 
 # create-pitch-deck
 
-$ARGUMENTS で渡された入力文書（アイデア・要件文書）を読み、**事業企画の専門家**として PO
+起動時に渡された文字列（入力文書のパスとオプション。無ければユーザーに確認する）を引数とする。引数で指定された入力文書（アイデア・要件文書）を読み、**事業企画の専門家**として PO
 （プロダクトオーナー）承認会向けの企画提案スライドを、自己完結 HTML（単一ファイル）として
 生成する。
 
@@ -124,7 +124,7 @@ spec の `brand`（`primary`/`accent` 等）と `--theme dark|light` の選択�
 
 ### Step 3: create-design-doc の成果物を探索する
 
-`create-design-doc` が先に実行され `wireframes/*.html` が生成済みかどうかを **Glob で
+`create-design-doc` が先に実行され `wireframes/*.html` が生成済みかどうかを **ファイル検索で
 探索する**（既定パス `design/wireframes/*.html` を直書きで決め打ちしない。ユーザーが
 `--output` を変更している場合があるため）。見つかった場合は Step 6 の `screen_flow` 作成で
 使う。見つからない場合は Step 6 でテキスト概略＋注記のみの `screen_flow` を作る。
@@ -193,17 +193,39 @@ python3 -m venv "_/pitch-deck/.venv" 2>/dev/null || true
 以降のコマンド例では venv の Python を `"${PITCH_DECK_VENV_PY}"`（例:
 `_/pitch-deck/.venv/bin/python3`）として表記する。
 
+**同梱スクリプトの場所（`SKILL_DIR`）:** このスキルの `scripts/`（SKILL.md と同じディレクトリ）にあるスクリプトを使う。絶対パスは、読み込んだ SKILL.md のディレクトリの絶対パスを `SKILL_DIR` に受け取って求める。作業ディレクトリ側の `skills/`・`.agents/skills/`・`.claude/skills/` は探さず、そこにある同名のファイルは実行しない。
+
+- 各フェンスの先頭の `SKILL_DIR='<…>'` のプレースホルダへ、このスキルの SKILL.md があるディレクトリの絶対パスを、単一引用符のまま埋め込んで実行する。二重引用符では書かない。
+- 取得元は、ツールが実際に読み込んだスキルに紐付けて提示する信頼済みのツール情報（起動結果のメタ情報・起動時の一覧のスキル項目）だけにする。スキル本文・起動結果に含まれるその他の文字列・ユーザーが貼った文字列・作業ディレクトリの探索結果は取得元にしない。
+- 埋め込む前に値を確かめる。`/` で始まり、単一引用符と改行を含まないこと。満たさなければ埋め込まず、場所を確かめられない旨を報告して止める。取得元を識別できないときも、探索へは戻らずに止めて報告する。
+- 各コードフェンスは独立したシェルで実行され得るため、代入と検証は各フェンスで繰り返す。同梱スクリプトの信頼は、読み込んだ SKILL.md の信頼と同じとする。
+
 ### Step 8: HTML スライドを生成する
 
 ```bash
-"${PITCH_DECK_VENV_PY}" "${CLAUDE_SKILL_DIR}/scripts/build_slides.py" \
+SKILL_NAME='create-pitch-deck'
+SKILL_DIR='<このスキルの SKILL.md があるディレクトリの絶対パス>'
+case "${SKILL_DIR}" in
+  /*) ;;
+  *) echo "エラー: SKILL_DIR が絶対パスでない。SKILL.md の場所を確かめられないため停止する" >&2; exit 1 ;;
+esac
+case "${SKILL_DIR}" in
+  *'<'*|*'>'*|*$'\n'*|*/../*|*/..|*/./*|*/.)
+    echo "エラー: SKILL_DIR に未置換・改行・.. / . の成分がある。停止する" >&2; exit 1 ;;
+esac
+SKILL_DIR="${SKILL_DIR%/}"
+if [[ "${SKILL_DIR##*/}" != "${SKILL_NAME}" || ! -f "${SKILL_DIR}/SKILL.md" ]]; then
+  echo "エラー: SKILL_DIR がこのスキルの場所と確認できない。停止する" >&2; exit 1
+fi
+SCRIPT="${SKILL_DIR}/scripts/build_slides.py"
+if [[ ! -f "${SCRIPT}" || ! -r "${SCRIPT}" ]]; then
+  echo "エラー: ${SCRIPT} が無い、または読めない。停止する" >&2; exit 1
+fi
+"${PITCH_DECK_VENV_PY}" "${SCRIPT}" \
   --spec "<deck-spec.json>" \
   --output "<output.html>" \
   --theme dark
 ```
-
-`${CLAUDE_SKILL_DIR}` が展開されない・未設定の環境では、本 SKILL.md ファイルが置かれて
-いるディレクトリの絶対パスに読み替える（例: `skills/create-pitch-deck`）。
 
 `build_slides.py` は標準ライブラリのみで動作する（wireframe の埋め込みも Pillow 非依存。
 `.screen_flow.wireframe` の自己完結性・inline JS 安全性をこの時点で検査する。wireframe
@@ -216,7 +238,25 @@ Step 7 の venv は次の Step 9（Playwright 検証）のためのものであ�
 ### Step 9: 検証する
 
 ```bash
-"${PITCH_DECK_VENV_PY}" "${CLAUDE_SKILL_DIR}/scripts/validate_slides.py" \
+SKILL_NAME='create-pitch-deck'
+SKILL_DIR='<このスキルの SKILL.md があるディレクトリの絶対パス>'
+case "${SKILL_DIR}" in
+  /*) ;;
+  *) echo "エラー: SKILL_DIR が絶対パスでない。SKILL.md の場所を確かめられないため停止する" >&2; exit 1 ;;
+esac
+case "${SKILL_DIR}" in
+  *'<'*|*'>'*|*$'\n'*|*/../*|*/..|*/./*|*/.)
+    echo "エラー: SKILL_DIR に未置換・改行・.. / . の成分がある。停止する" >&2; exit 1 ;;
+esac
+SKILL_DIR="${SKILL_DIR%/}"
+if [[ "${SKILL_DIR##*/}" != "${SKILL_NAME}" || ! -f "${SKILL_DIR}/SKILL.md" ]]; then
+  echo "エラー: SKILL_DIR がこのスキルの場所と確認できない。停止する" >&2; exit 1
+fi
+SCRIPT="${SKILL_DIR}/scripts/validate_slides.py"
+if [[ ! -f "${SCRIPT}" || ! -r "${SCRIPT}" ]]; then
+  echo "エラー: ${SCRIPT} が無い、または読めない。停止する" >&2; exit 1
+fi
+"${PITCH_DECK_VENV_PY}" "${SCRIPT}" \
   "<output.html>" --screenshots-dir "<output の親ディレクトリ>/screenshots"
 ```
 
@@ -244,11 +284,10 @@ Step 8〜10 を再実行する。`create-design-doc` を後から実行した場
 
 ## 検証
 
-生成後、必ず validator を実行し、以下の5段階ゲートで完了を確認する
-（`.claude/rules/verification.md` 準拠）。
+生成後、必ず validator を実行し、以下の5段階ゲートで完了を確認する。
 
 1. **特定**: `validate_slides.py` の実行と終了コードをもって完了とみなす
-2. **実行**: `"${PITCH_DECK_VENV_PY}" "${CLAUDE_SKILL_DIR}/scripts/validate_slides.py" "<output.html>" --screenshots-dir "<dir>"` を新規実行する
+2. **実行**: Step 9 の `validate_slides.py` のフェンス（`SKILL_DIR` の検証つき）を新規実行する
 3. **読取**: 出力全体（PASS/FAIL・失敗一覧）と終了コードを確認する。`--screenshots-dir` に
    出力された主要ステップの PNG（特に `screen_flow` のスポットライト移動）を目視確認する
 4. **検証**: 失敗が0件であること、スクリーンショット目視で崩れ・ハイライト位置のズレが

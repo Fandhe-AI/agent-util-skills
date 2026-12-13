@@ -65,7 +65,9 @@ Figma はファイル生成 API が無くエージェント生成に不向き。
 ## 検証コマンド
 
 ```bash
-python3 "${CLAUDE_SKILL_DIR}/scripts/check_overflow.py" <wireframe.html>
-python3 "${CLAUDE_SKILL_DIR}/scripts/capture_screenshot.py" --html <wireframe.html> --out <out-desktop.png> --width 1440 --height 900 --full-page
-python3 "${CLAUDE_SKILL_DIR}/scripts/capture_screenshot.py" --html <wireframe.html> --out <out-mobile.png> --width 375 --height 812 --full-page
+python3 "${SKILL_DIR}/scripts/check_overflow.py" <wireframe.html>
+python3 "${SKILL_DIR}/scripts/capture_screenshot.py" --html <wireframe.html> --out <out-desktop.png> --width 1440 --height 900 --full-page
+python3 "${SKILL_DIR}/scripts/capture_screenshot.py" --html <wireframe.html> --out <out-mobile.png> --width 375 --height 812 --full-page
 ```
+
+> `${SKILL_DIR}` は SKILL.md の当該 Step のフェンスで検証した値。単独では使わず、そのフェンスの `SKILL_DIR` の代入と検証を先に行ってから実行する。
