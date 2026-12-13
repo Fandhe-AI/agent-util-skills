@@ -418,7 +418,7 @@ npx --yes "firebase-tools@${FIREBASE_TOOLS_VERSION}" hosting:channel:list --proj
 
 ## sandbox 環境での実行
 
-`bootstrap-firebase.sh` は `gcloud auth login` のブラウザ認証・GCP/Firebase API 呼び出し・`gh secret set` などネットワーク越しの認証操作を必須とするため、sandbox（ネットワーク制限下）では実行できない。認証済みのローカル端末または CI 上で実行する。`firebase.json` の作成やローカル検証（Step 3-4）はネットワーク不要なため sandbox でも実行できる。ネットワークを使うコマンドをコマンド単位で sandbox 無効にして実行できる環境では、認証操作もそのように実行してよい。ブラウザ認証や `git commit`・`git push`（`.git` への書き込み）は、Codex の既定 sandbox（`.git`・`.agents`・`.codex` が読み取り専用）では実行できない。Codex の対話セッションでは承認による昇格を求める。`codex exec` のように昇格要求が出ない環境では、実行できなかったことを報告して止める（案内は、必要な権限を許可した permissions プロファイルで実行し直すか、ユーザーが自分で実行する）。
+`bootstrap-firebase.sh` は `gcloud auth login` のブラウザ認証・GCP/Firebase API 呼び出し・`gh secret set` などネットワーク越しの認証操作を必須とするため、sandbox（ネットワーク制限下）では実行できない。認証済みのローカル端末または CI 上で実行する。`firebase.json` の作成やローカル検証（Step 3-4）はネットワーク不要なため sandbox でも実行できる。このスキル自体は `.git`・`.agents`・`.codex` へ書かない（コミット・PR は `create-commit` / `create-pr` に任せる）。Codex の対話セッションでは承認による昇格を求める。`codex exec` のように昇格要求が出ない環境では、実行できなかったことを報告して止める（案内は、必要な権限を許可した permissions プロファイルで実行し直すか、ユーザーが自分で実行する）。
 
 ## 関連
 

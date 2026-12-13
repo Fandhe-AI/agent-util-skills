@@ -241,4 +241,4 @@ node --test "${SKILL_DIR}/tests/dashboard-template.test.mjs"
 
 ## sandbox 環境での実行
 
-このスキルはネットワーク越しの GitHub 操作（`gh api`。fetch_billing・fetch_jobs と、`--plan` を省いた summarize）を必須とする。該当コマンドはコマンド単位で sandbox 無効にして実行する（sandbox のネットワーク遮断下では `gh api` が失敗するため、対象コマンドだけ遮断を外す）。`build_dashboard.py` と各テストはネットワークを使わない。Artifact・ArtifactData はシェルコマンドではなくツール呼び出しで、コマンド実行の sandbox の対象ではない。作業用ディレクトリは作業ツリーの外（`mktemp -d`）に置くため、ワークスペース外への書き込みを伴う。`.git`・`.agents`・`.codex` へは書かない。ネットワーク遮断を解除できない環境では実行できない。Codex の対話セッションでは承認による昇格を求める。`codex exec` のように昇格要求が出ない環境では、実行できなかったことを報告して止める（案内は、必要な権限を許可した permissions プロファイルで実行し直すか、ユーザーが自分で実行する）。
+このスキルはネットワーク越しの GitHub 操作（`gh api`。fetch_billing・fetch_jobs と、`--plan` を省いた summarize）を必須とする。該当コマンドはコマンド単位で sandbox 無効にして実行する（sandbox のネットワーク遮断下では `gh api` が失敗するため、対象コマンドだけ遮断を外す）。`build_dashboard.py` はネットワークを使わない。Artifact・ArtifactData はシェルコマンドではなくツール呼び出しで、コマンド実行の sandbox の対象ではない。作業用ディレクトリは作業ツリーの外（`mktemp -d`）に置くため、ワークスペース外への書き込みを伴う。`.git`・`.agents`・`.codex` へは書かない。ネットワーク遮断を解除できない環境では実行できない。Codex の対話セッションでは承認による昇格を求める。`codex exec` のように昇格要求が出ない環境では、実行できなかったことを報告して止める（案内は、必要な権限を許可した permissions プロファイルで実行し直すか、ユーザーが自分で実行する）。
