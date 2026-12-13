@@ -9,9 +9,11 @@
 ## 実行方法
 
 ```bash
-python3 "${CLAUDE_SKILL_DIR}/scripts/build_slides.py" --spec <spec.json> --output <out.html> --theme dark
-python3 "${CLAUDE_SKILL_DIR}/scripts/validate_slides.py" <out.html> --screenshots-dir <dir>   # 生成後必ず実行
+python3 "${SKILL_DIR}/scripts/build_slides.py" --spec <spec.json> --output <out.html> --theme dark
+python3 "${SKILL_DIR}/scripts/validate_slides.py" <out.html> --screenshots-dir <dir>   # 生成後必ず実行
 ```
+
+> `${SKILL_DIR}` は SKILL.md の当該 Step のフェンスで検証した値。単独では使わず、そのフェンスの `SKILL_DIR` の代入と検証を先に行ってから実行する。
 
 ## トップレベル構造
 

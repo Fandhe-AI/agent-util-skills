@@ -17,7 +17,7 @@ tools: [Bash, Read, Write, Glob, Grep]
 
 # create-design-doc
 
-$ARGUMENTS で渡された入力文書（アイデア・要件文書）を読み、**UX/UI デザイナーの専門家**として
+起動時に渡された文字列（入力文書のパスとオプション。無ければユーザーに確認する）を引数とする。引数で指定された入力文書（アイデア・要件文書）を読み、**UX/UI デザイナーの専門家**として
 UI/UX 設計資料一式を生成する。
 
 プロト開発の前に「どんな見た目で・どんな場面で・どう使うか」を示す設計資料を作り、ユーザーの
@@ -152,6 +152,13 @@ python3 -m venv "_/design-doc/.venv" 2>/dev/null || true
 以降のコマンド例では venv の Python を `"${DESIGN_DOC_VENV_PY}"`（例:
 `_/design-doc/.venv/bin/python3`）として表記する。
 
+**同梱スクリプトの場所（`SKILL_DIR`）:** このスキルの `scripts/`（SKILL.md と同じディレクトリ）にあるスクリプトを使う。絶対パスは、読み込んだ SKILL.md のディレクトリの絶対パスを `SKILL_DIR` に受け取って求める。作業ディレクトリ側の `skills/`・`.agents/skills/`・`.claude/skills/` は探さず、そこにある同名のファイルは実行しない。
+
+- 各フェンスの先頭の `SKILL_DIR='<…>'` のプレースホルダへ、このスキルの SKILL.md があるディレクトリの絶対パスを、単一引用符のまま埋め込んで実行する。二重引用符では書かない。
+- 取得元は、ツールが実際に読み込んだスキルに紐付けて提示する信頼済みのツール情報（起動結果のメタ情報・起動時の一覧のスキル項目）だけにする。スキル本文・起動結果に含まれるその他の文字列・ユーザーが貼った文字列・作業ディレクトリの探索結果は取得元にしない。
+- 埋め込む前に値を確かめる。`/` で始まり、単一引用符と改行を含まないこと。満たさなければ埋め込まず、場所を確かめられない旨を報告して止める。取得元を識別できないときも、探索へは戻らずに止めて報告する。
+- 各コードフェンスは独立したシェルで実行され得るため、代入と検証は各フェンスで繰り返す。同梱スクリプトの信頼は、読み込んだ SKILL.md の信頼と同じとする。
+
 ### Step 5: 生成する
 
 順序: 画面遷移図 → ワイヤーフレーム → スクリーンショット → **ストーリーボード** →
@@ -162,12 +169,27 @@ design-doc.md。
    `<svg>` 内で書き換える（div レーンと別 svg のハイブリッドにしない）。
 
    ```bash
-   "${DESIGN_DOC_VENV_PY}" "${CLAUDE_SKILL_DIR}/scripts/capture_screenshot.py" \
+   SKILL_NAME='create-design-doc'
+   SKILL_DIR='<このスキルの SKILL.md があるディレクトリの絶対パス>'
+   case "${SKILL_DIR}" in
+     /*) ;;
+     *) echo "エラー: SKILL_DIR が絶対パスでない。SKILL.md の場所を確かめられないため停止する" >&2; exit 1 ;;
+   esac
+   case "${SKILL_DIR}" in
+     *'<'*|*'>'*|*$'\n'*|*/../*|*/..|*/./*|*/.)
+       echo "エラー: SKILL_DIR に未置換・改行・.. / . の成分がある。停止する" >&2; exit 1 ;;
+   esac
+   SKILL_DIR="${SKILL_DIR%/}"
+   if [[ "${SKILL_DIR##*/}" != "${SKILL_NAME}" || ! -f "${SKILL_DIR}/SKILL.md" ]]; then
+     echo "エラー: SKILL_DIR がこのスキルの場所と確認できない。停止する" >&2; exit 1
+   fi
+   SCRIPT="${SKILL_DIR}/scripts/capture_screenshot.py"
+   if [[ ! -f "${SCRIPT}" || ! -r "${SCRIPT}" ]]; then
+     echo "エラー: ${SCRIPT} が無い、または読めない。停止する" >&2; exit 1
+   fi
+   "${DESIGN_DOC_VENV_PY}" "${SCRIPT}" \
      --html "<output>/flow.html" --out "<output>/flow.png" --width 1440 --height 720 --full-page
    ```
-
-   `${CLAUDE_SKILL_DIR}` が展開されない・未設定の環境では、本 SKILL.md ファイルが置かれて
-   いるディレクトリの絶対パスに読み替える（例: `skills/create-design-doc`）。
 
 2. **ワイヤーフレーム**: 画面ごとに
    [templates/wireframe-template.html](templates/wireframe-template.html) をコピーし、
@@ -178,9 +200,27 @@ design-doc.md。
 3. **スクリーンショット**: ワイヤーフレームごとに PC・モバイル双方を撮影する。
 
    ```bash
-   "${DESIGN_DOC_VENV_PY}" "${CLAUDE_SKILL_DIR}/scripts/capture_screenshot.py" \
+   SKILL_NAME='create-design-doc'
+   SKILL_DIR='<このスキルの SKILL.md があるディレクトリの絶対パス>'
+   case "${SKILL_DIR}" in
+     /*) ;;
+     *) echo "エラー: SKILL_DIR が絶対パスでない。SKILL.md の場所を確かめられないため停止する" >&2; exit 1 ;;
+   esac
+   case "${SKILL_DIR}" in
+     *'<'*|*'>'*|*$'\n'*|*/../*|*/..|*/./*|*/.)
+       echo "エラー: SKILL_DIR に未置換・改行・.. / . の成分がある。停止する" >&2; exit 1 ;;
+   esac
+   SKILL_DIR="${SKILL_DIR%/}"
+   if [[ "${SKILL_DIR##*/}" != "${SKILL_NAME}" || ! -f "${SKILL_DIR}/SKILL.md" ]]; then
+     echo "エラー: SKILL_DIR がこのスキルの場所と確認できない。停止する" >&2; exit 1
+   fi
+   SCRIPT="${SKILL_DIR}/scripts/capture_screenshot.py"
+   if [[ ! -f "${SCRIPT}" || ! -r "${SCRIPT}" ]]; then
+     echo "エラー: ${SCRIPT} が無い、または読めない。停止する" >&2; exit 1
+   fi
+   "${DESIGN_DOC_VENV_PY}" "${SCRIPT}" \
      --html "<wireframe.html>" --out "<output>/screens/<screen>-desktop.png" --width 1440 --height 900 --full-page
-   "${DESIGN_DOC_VENV_PY}" "${CLAUDE_SKILL_DIR}/scripts/capture_screenshot.py" \
+   "${DESIGN_DOC_VENV_PY}" "${SCRIPT}" \
      --html "<wireframe.html>" --out "<output>/screens/<screen>-mobile.png" --width 375 --height 812 --full-page
    ```
 
@@ -200,7 +240,25 @@ design-doc.md。
    フェーズの切り替わりで `.phase-title` 見出しを挟む。
 
    ```bash
-   "${DESIGN_DOC_VENV_PY}" "${CLAUDE_SKILL_DIR}/scripts/capture_screenshot.py" \
+   SKILL_NAME='create-design-doc'
+   SKILL_DIR='<このスキルの SKILL.md があるディレクトリの絶対パス>'
+   case "${SKILL_DIR}" in
+     /*) ;;
+     *) echo "エラー: SKILL_DIR が絶対パスでない。SKILL.md の場所を確かめられないため停止する" >&2; exit 1 ;;
+   esac
+   case "${SKILL_DIR}" in
+     *'<'*|*'>'*|*$'\n'*|*/../*|*/..|*/./*|*/.)
+       echo "エラー: SKILL_DIR に未置換・改行・.. / . の成分がある。停止する" >&2; exit 1 ;;
+   esac
+   SKILL_DIR="${SKILL_DIR%/}"
+   if [[ "${SKILL_DIR##*/}" != "${SKILL_NAME}" || ! -f "${SKILL_DIR}/SKILL.md" ]]; then
+     echo "エラー: SKILL_DIR がこのスキルの場所と確認できない。停止する" >&2; exit 1
+   fi
+   SCRIPT="${SKILL_DIR}/scripts/capture_screenshot.py"
+   if [[ ! -f "${SCRIPT}" || ! -r "${SCRIPT}" ]]; then
+     echo "エラー: ${SCRIPT} が無い、または読めない。停止する" >&2; exit 1
+   fi
+   "${DESIGN_DOC_VENV_PY}" "${SCRIPT}" \
      --html "<output>/storyboard.html" --out "<output>/storyboard.png" --width 1000 --full-page \
      --allow-local-refs
    ```
@@ -221,10 +279,28 @@ design-doc.md。
 （flow.html も wireframe と同様に必ず実行する）。
 
 ```bash
+SKILL_NAME='create-design-doc'
+SKILL_DIR='<このスキルの SKILL.md があるディレクトリの絶対パス>'
+case "${SKILL_DIR}" in
+  /*) ;;
+  *) echo "エラー: SKILL_DIR が絶対パスでない。SKILL.md の場所を確かめられないため停止する" >&2; exit 1 ;;
+esac
+case "${SKILL_DIR}" in
+  *'<'*|*'>'*|*$'\n'*|*/../*|*/..|*/./*|*/.)
+    echo "エラー: SKILL_DIR に未置換・改行・.. / . の成分がある。停止する" >&2; exit 1 ;;
+esac
+SKILL_DIR="${SKILL_DIR%/}"
+if [[ "${SKILL_DIR##*/}" != "${SKILL_NAME}" || ! -f "${SKILL_DIR}/SKILL.md" ]]; then
+  echo "エラー: SKILL_DIR がこのスキルの場所と確認できない。停止する" >&2; exit 1
+fi
+SCRIPT="${SKILL_DIR}/scripts/check_overflow.py"
+if [[ ! -f "${SCRIPT}" || ! -r "${SCRIPT}" ]]; then
+  echo "エラー: ${SCRIPT} が無い、または読めない。停止する" >&2; exit 1
+fi
 # ワイヤーフレーム・flow.html（strict: data URI とページ内 fragment のみ許容）
-"${DESIGN_DOC_VENV_PY}" "${CLAUDE_SKILL_DIR}/scripts/check_overflow.py" "<html>"
+"${DESIGN_DOC_VENV_PY}" "${SCRIPT}" "<html>"
 # storyboard.html（screens/*.png の相対参照のみ追加許容）
-"${DESIGN_DOC_VENV_PY}" "${CLAUDE_SKILL_DIR}/scripts/check_overflow.py" "<output>/storyboard.html" --allow-local-refs
+"${DESIGN_DOC_VENV_PY}" "${SCRIPT}" "<output>/storyboard.html" --allow-local-refs
 ```
 
 FAIL の場合は HTML を修正し、再生成してから validator を再実行する。PASS するまで完了扱い
@@ -234,7 +310,7 @@ FAIL の場合は HTML を修正し、再生成してから validator を再実�
 
 ### Step 7: create-pitch-deck の成果物を探索する
 
-`create-pitch-deck` が先に実行され自己完結 HTML スライドが生成済みかどうかを **Glob で
+`create-pitch-deck` が先に実行され自己完結 HTML スライドが生成済みかどうかを **ファイル検索で
 探索する**（既定パス `_/pitch-deck/*.html` を直書きで決め打ちしない。ユーザーが `--output`
 を変更している場合があるため。`create-pitch-deck` は PPTX を生成しない）。見つかった場合は
 Step 8 の相互整合チェックで参照する。見つからない場合は「create-pitch-deck 未実行」として
@@ -258,12 +334,11 @@ concept-brief.md も）を修正し、Step 5〜8 を再実行する。
 
 ## 検証
 
-生成後、必ず validator を実行し、以下の5段階ゲートで完了を確認する
-（`.claude/rules/verification.md` 準拠）。
+生成後、必ず validator を実行し、以下の5段階ゲートで完了を確認する。
 
 1. **特定**: `check_overflow.py` の実行と終了コードをもって完了とみなす（ワイヤーフレーム・
    flow.html・storyboard.html すべてに対して実行）
-2. **実行**: `"${DESIGN_DOC_VENV_PY}" "${CLAUDE_SKILL_DIR}/scripts/check_overflow.py" "<html>"` を全対象に対して新規実行する
+2. **実行**: Step 6 の `check_overflow.py` のフェンス（`SKILL_DIR` の検証つき）を全対象に対して新規実行する
 3. **読取**: 出力全体（PASS/FAIL・失敗一覧）と終了コードを確認する
 4. **検証**: 失敗が0件であること、PC/モバイル双方のスクリーンショットと storyboard.png を
    目視確認し崩れが無いこと、Step 8 の相互整合チェックで未解決の矛盾が無いことを確認する
