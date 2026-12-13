@@ -2,6 +2,7 @@
 description: 配布スキルを Claude Code / Codex / OpenCode / Hermes Agent / Gemini CLI / Muse Code のどれで読まれても同じ手順で動く書き方にする規約
 paths:
   - "skills/**"
+  - ".claude/agents/**"
 ---
 
 # スキルの 6 ツール中立規約
