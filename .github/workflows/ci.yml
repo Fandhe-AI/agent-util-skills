@@ -44,6 +44,11 @@ jobs:
       - name: Validate skill structure
         run: bash .github/scripts/check-skill-structure.sh
 
+      - name: Check tool neutrality
+        # 6 ツール中立の静的検査（検出語・sandbox 節・cwd 相対の同梱スクリプトパス）。
+        # 違反か欠落が 1 件でもあれば exit 1。除外は .github/tool-neutral-exclude.txt（既定は空）
+        run: bash .github/scripts/check-tool-neutral.sh --strict
+
   # --------------------------------------------------
   # skill-tests（各スキルの node:test 回帰テストと Python unittest）
   # --------------------------------------------------
@@ -153,6 +158,14 @@ jobs:
             printf '::error::Python unittest 失敗: %s\n' "${failed[@]}"
             exit 1
           fi
+
+      - name: Run tool-neutral checker tests
+        # check-tool-neutral.sh の回帰テスト（標準ライブラリの unittest のみ・追加依存なし）。
+        # 検査が「検出できること」を固定する。新しい job を足さないよう skill-tests の step にしている
+        # テストは .claude/rules/tool-neutral-skills.md を読むが、skip-globs に .claude/** があるため
+        # changed-paths の判定は使わず常に実行する（4 秒程度）。先行 step が失敗しても実行する
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/test_check_tool_neutral.py
 
   # --------------------------------------------------
   # lint-docs（ドキュメント／設定ファイル系 lint）
