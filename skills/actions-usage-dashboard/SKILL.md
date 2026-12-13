@@ -53,19 +53,19 @@ if [[ ! -d "${SKILL_DIR}/scripts" ]]; then
   echo "エラー: ${SKILL_DIR}/scripts が無い。停止する" >&2; exit 1
 fi
 # GitHub ホスト分（billing）
-python3 "${SKILL_DIR}/scripts/fetch_billing.py --org "<org>" --since YYYY-MM [--until YYYY-MM] --out "<billing.json>" [--usage-csv "<usage.csv>"]
+python3 "${SKILL_DIR}/scripts/fetch_billing.py" --org "<org>" --since YYYY-MM [--until YYYY-MM] --out "<billing.json>" [--usage-csv "<usage.csv>"]
 # セルフホスト分（jobs。--cache で増分取得）
-python3 "${SKILL_DIR}/scripts/fetch_jobs.py --org "<org>" --since YYYY-MM-DD --out "<jobs.json>" --cache "<cache dir>" \
+python3 "${SKILL_DIR}/scripts/fetch_jobs.py" --org "<org>" --since YYYY-MM-DD --out "<jobs.json>" --cache "<cache dir>" \
   [--max-seconds N] [--progress-interval S] [--estimate [--sample-runs K]]
 # ターミナルでの要約（読み取り専用）
-python3 "${SKILL_DIR}/scripts/summarize.py --rows "<billing.json>" [--rows "<jobs.json>"] \
+python3 "${SKILL_DIR}/scripts/summarize.py" --rows "<billing.json>" [--rows "<jobs.json>"] \
   [--month YYYY-MM] [--group-by charge_class|repo|runner_type|visibility] [--top N] [--plan "<name>"] [--json]
 # Artifact へ書く文書と batch.json の生成
-python3 "${SKILL_DIR}/scripts/build_dashboard.py --org "<org>" --rows "<billing.json>" [--rows "<jobs.json>"] --out-dir "<dir>" \
+python3 "${SKILL_DIR}/scripts/build_dashboard.py" --org "<org>" --rows "<billing.json>" [--rows "<jobs.json>"] --out-dir "<dir>" \
   [--title "<title>"] [--plan-included-minutes N] [--asset-url "<url>" ...] [--update] [--if-version <id>=<N> ...] [--add-dataset jobs|billing_meta|jobs_meta ...] \
   [--refresh-template [--template-if-version N]]
 # 雛形だけの差し替え（rows を伴わない。1 段）
-python3 "${SKILL_DIR}/scripts/build_dashboard.py --org "<org>" --out-dir "<dir>" --update --refresh-template --template-only --template-if-version N
+python3 "${SKILL_DIR}/scripts/build_dashboard.py" --org "<org>" --out-dir "<dir>" --update --refresh-template --template-only --template-if-version N
 ```
 
 - fetch_billing の `--usage-csv` は、請求画面の詳細の使用量 CSV（31 日以内）から Dependabot の更新ジョブ（workflow_path が `dynamic/dependabot/`）の分を見分けて含有枠の消費から除く（`dependabot_free`）。Dependabot の PR が起動した通常のワークフローは課金されるので除かない。セルフホストの SKU の行は除き（セルフホスト分は fetch_jobs が担当）、SKU は API と同じ表記にそろえる。billing usage API の代わりに読む経路で、同じ期間の API の rows とは併用しない。CSV を渡した rows をダッシュボードへ初めて載せる更新では `--refresh-template` を付ける（古い雛形は Dependabot の分を区分不明と表示する）。利用者名は rows に入れない。判定規則・列・SKU の写像・制約は data-sources.md「使用量 CSV」節
@@ -195,11 +195,11 @@ fi
 if [[ ! -d "${SKILL_DIR}/tests" ]]; then
   echo "エラー: ${SKILL_DIR}/tests が無い。停止する" >&2; exit 1
 fi
-python3 -I -B "${SKILL_DIR}/tests/test_fetch_billing.py
-python3 -I -B "${SKILL_DIR}/tests/test_fetch_jobs.py
-python3 -I -B "${SKILL_DIR}/tests/test_summarize.py
-python3 -I -B "${SKILL_DIR}/tests/test_build_dashboard.py
-node --test "${SKILL_DIR}/tests/dashboard-template.test.mjs
+python3 -I -B "${SKILL_DIR}/tests/test_fetch_billing.py"
+python3 -I -B "${SKILL_DIR}/tests/test_fetch_jobs.py"
+python3 -I -B "${SKILL_DIR}/tests/test_summarize.py"
+python3 -I -B "${SKILL_DIR}/tests/test_build_dashboard.py"
+node --test "${SKILL_DIR}/tests/dashboard-template.test.mjs"
 ```
 
 - 全件パス・失敗 0 件を確認する
