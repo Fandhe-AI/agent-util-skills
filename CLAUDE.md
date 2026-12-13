@@ -4,7 +4,7 @@ This file provides guidance to Claude Code（claude.ai/code）when working with 
 
 ## Overview
 
-Claude Code 向けユーティリティスキル集。[Fandhe-AI/agent-cli-skills](https://github.com/Fandhe-AI/agent-cli-skills) から `create-html-report`（自己完結 HTML レポート生成）と `setup-firebase-hosting`（Firebase Hosting 公開環境構築）の 2 スキルを移設し、加えて `create-pitch-deck`（企画提案スライド生成）、`create-design-doc`（UI/UX 設計資料生成）、`setup-github-pages`（GitHub Pages ドキュメントサイト構築・更新）、`actions-usage-dashboard`（org の Actions 利用分数を日次集計し Dashboard 型 Artifact で可視化）を新規開発して、合わせて 6 スキルを本リポジトリで独立管理する。開発ワークフロースキル（agent-cli-skills）と参照スキル（agent-reference-skills）は vendoring で取り込み、消費専用として扱う。インストールは [vercel-labs/skills](https://github.com/vercel-labs/skills) CLI を使用する。
+Claude Code・Codex・OpenCode・Hermes Agent・Gemini CLI・Muse Code で使えるユーティリティスキル集。[Fandhe-AI/agent-cli-skills](https://github.com/Fandhe-AI/agent-cli-skills) から `create-html-report`（自己完結 HTML レポート生成）と `setup-firebase-hosting`（Firebase Hosting 公開環境構築）の 2 スキルを移設し、加えて `create-pitch-deck`（企画提案スライド生成）、`create-design-doc`（UI/UX 設計資料生成）、`setup-github-pages`（GitHub Pages ドキュメントサイト構築・更新）、`actions-usage-dashboard`（org の Actions 利用分数を日次集計し Dashboard 型 Artifact で可視化）を新規開発して、合わせて 6 スキルを本リポジトリで独立管理する。開発ワークフロースキル（agent-cli-skills）と参照スキル（agent-reference-skills）は vendoring で取り込み、消費専用として扱う。インストールは [vercel-labs/skills](https://github.com/vercel-labs/skills) CLI を使用する。
 
 ## Repository Structure
 
@@ -76,6 +76,7 @@ skills-lock.json                      -- vendored スキルの source・skillPat
     description-style.md              -- description 著作スタイル
     reference-template.md             -- reference 型スキルの書式規約
     code-comment-style.md             -- コード内コメント・ドキュメンテーションコメント規約
+    tool-neutral-skills.md            -- 6 ツール中立のスキル本文規約（委譲・確認・引数・sandbox 節・同梱スクリプトは SKILL_DIR から実行・静的検査）
     verification.md                   -- 完了ゲート規約（証拠なき完了宣言の禁止・5段階検証）
     debugging.md                      -- 根本原因デバッグ規約（修正前の原因調査・3回失敗でエスカレーション）
     out-of-scope-tracking.md          -- スコープ外事項の追跡規約（承認前の自動 Issue 化禁止）
@@ -96,12 +97,15 @@ skills-lock.json                      -- vendored スキルの source・skillPat
   settings.json                       -- SessionStart hook（リマインダー）・PostToolUse hook（.sh 編集時 shellcheck）
 .github/
   workflows/
-    ci.yml                            -- スキル構造検証（structure）+ skill-tests（node:test と Python unittest。PR の変更が .agents/・.claude/・skills-lock.json・CLAUDE.md・AGENTS.md だけなら changed-paths で step を skip、main への push は常に全体実行）+ lint-docs
+    ci.yml                            -- スキル構造検証・6 ツール中立の静的検査（structure）+ skill-tests（node:test と Python unittest。PR の変更が .agents/・.claude/・skills-lock.json・CLAUDE.md・AGENTS.md だけなら changed-paths で step を skip、main への push は常に全体実行）+ lint-docs
     ai-review.yml                     -- ai-review（provider: codex）による PR レビュー（Fandhe-AI/actions を @latest で呼び出す wrapper）
     update-external.yml               -- vendored スキルの日次同期（Fandhe-AI/actions の update-external.yml wrapper）
     main-red-notify.yml               -- main の CI が赤で終わったら Issue で知らせる（workflow_run。Fandhe-AI/actions の main-red-issue を @latest で呼び出す）
   scripts/
     check-skill-structure.sh          -- SKILL.md frontmatter（name/description/user-invocable）・skills-lock.json 検証
+    check-tool-neutral.sh             -- 6 ツール中立の静的検査（検出語・sandbox 節・cwd 相対の同梱スクリプトパス。--strict で違反があれば exit 1）
+    test_check_tool_neutral.py        -- check-tool-neutral.sh の回帰テスト（標準ライブラリの unittest・SKILL_DIR 正規形のフェンスも実行）
+  tool-neutral-exclude.txt            -- 静的検査から外すスキル名（既定は空）
 docs/
   README.md                           -- docs/ の索引
   skill-network-requirements.md       -- 各スキルのネットワーク・sandbox 実行要件
@@ -185,6 +189,7 @@ main の役割は **対話・計画・委譲・報告** に徹する。token を
 | `debugging.md` | skill 修正作業 / sub-investigator | 根本原因デバッグ（修正前の原因調査・3回失敗でエスカレーション） |
 | `out-of-scope-tracking.md` | 実装系 Agent / implement-issue-tree | スコープ外事項の追跡（承認前に自動 Issue 化しない） |
 | `ruleset-policy.md` | setup-repo-guards / implement-issue-tree / ruleset を変更する全作業 | ブランチ ruleset 方針（`strict_required_status_checks_policy` は必ず false・required check の `integration_id` 束縛・条件付きチェックを required にしない・一括更新後の 3 軸 + classic BP 検証） |
+| `tool-neutral-skills.md` | skill-author / skill-reviewer / `skills/` を編集する全作業 | 6 ツール（Claude Code / Codex / OpenCode / Hermes Agent / Gemini CLI / Muse Code）中立の書き方（委譲・確認と承認・引数・sandbox 節・同梱スクリプトは読み込んだ SKILL.md の場所〔`SKILL_DIR`〕から実行）。`.github/scripts/check-tool-neutral.sh --strict` による静的検査 |
 | `github-actions.md` | `.github/workflows/` を変更する作業 / `skills/` の lockfile を変更する作業 | GitHub Actions のキャッシュ方針（容量上限と課金の前提・効果測定・保存は main への push だけ・ルートの lockfile だけをハッシュ・PR チェックリスト・配布物の lockfile が利用側のキャッシュキーに与える影響） |
 
 ## Current Skills

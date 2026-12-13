@@ -7,7 +7,7 @@ ai-review（provider: codex）による PR 自動レビュー（`.github/workflo
 Fandhe-AI/actions の reusable workflow を `@latest` で呼び出す wrapper）は、PR の base
 コミットの本ファイルをレビュー基準として読む。運用ガイドの正は `CLAUDE.md`、著作規約の詳細は
 `.claude/rules/`（`skill-authoring.md` / `agent-authoring.md` / `description-style.md` /
-`security.md`）を参照し、本書は重複させずレビュー判定基準に絞る。
+`tool-neutral-skills.md` / `security.md`）を参照し、本書は重複させずレビュー判定基準に絞る。
 
 本リポジトリは `create-html-report` / `setup-firebase-hosting` / `create-pitch-deck` /
 `create-design-doc` / `setup-github-pages` / `actions-usage-dashboard` の 6 スキルを
@@ -157,6 +157,13 @@ Fandhe-AI/actions の reusable workflow を `@latest` で呼び出す wrapper）
 - **skills-lock.json の整合（P1）**: `source` / `sourceType` / `skillPath` / `computedHash` を
   伴わない vendored スキルの追加、`.agents/skills/` に実体があるのに `skills-lock.json` に
   エントリが無い状態を放置する変更
+- **6 ツール中立（P1）**: スキル本文（SKILL.md・references）は Claude Code / Codex / OpenCode /
+  Hermes Agent / Gemini CLI / Muse Code のどれで読まれても同じ手順で動く書き方にする
+  （`tool-neutral-skills.md`）。ツール固有のツール名・置換変数（`$ARGUMENTS` 等）の持ち込み、
+  「sandbox 環境での実行」節の欠落、作業ディレクトリ相対の同梱スクリプトパス、
+  安全上の確認を起動時の承認で省ける書き方は指摘する。検出語の一部は
+  `.github/scripts/check-tool-neutral.sh --strict` が CI で検査するが、確認・承認の文言や
+  sandbox 節の中身は検査されないためレビューで見る
 - **言語規約（P1）**: SKILL.md・Agent・Rule の出力・レポートは日本語（`japanese-style.md`）。
   コード・コマンド・識別子は原文のまま
 - **`.claude/` 編集手順（P2）**: `.claude/` 配下の編集は `_/dotclaude/` ステージング経由
