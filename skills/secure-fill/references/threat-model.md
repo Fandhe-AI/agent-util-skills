@@ -20,7 +20,7 @@
 | DB だけの持ち出し | 値の列は AES-GCM で暗号化。鍵は OS の保管庫（キーチェーン / Secret Service）か、パスフレーズ（scrypt） |
 | DB の origin 列の書き換えによる宛先のすり替え | ラベル・種類・origin・識別子を AAD に含め、書き換えると復号に失敗する |
 | CDP の通信の盗聴 | 既定は loopback の CDP だけを許す。別ホストは `--allow-remote-cdp` に加えて https / wss を必須にし、WebSocket の宛先が `--cdp` と同じことを確かめる |
-| origin の無いカードの入力先 | `fill` で `--expect-origin` を必須にし、完全一致で比べる |
+| カードの入力先 | 登録で `--origin` を必須にし、`fill` は登録の origin と完全一致で比べる（入力先を実行時に指定させない） |
 
 ## 守れないこと
 

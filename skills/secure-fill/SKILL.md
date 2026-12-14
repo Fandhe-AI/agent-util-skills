@@ -48,7 +48,7 @@ secure-fill add card personal-card --origin https://shop.example.com
 - パスワード・TOTP の secret（Base32）・カード番号・有効期限（MM/YY）・CVC・名義は、隠し入力で尋ねられる。stdin がパイプなら、この順に 1 行ずつ読む（パスワード管理ツールの出力をパイプで流す用途）。パスフレーズ方式で `--passphrase-stdin` を付けたときは、1 行目がパスフレーズで、2 行目から値になる。
 - `--origin` は `https://host[:port]` に正規化して保存する。http は loopback（`localhost`・`127.0.0.1`・`::1`）だけ。
 - 同じラベルを置き換えるときは `--replace`。
-- カードの `--origin` は任意だが、付けない登録は `fill` で `--expect-origin <url>`（完全一致で比べる origin）が要る。決まった店で使うカードは `--origin` を付けて登録する。
+- `--origin` はログインもカードも必須。カードを別の店で使うときは、店ごとに別のラベルで登録する。
 
 ### 鍵の置き場所
 
@@ -100,6 +100,8 @@ secure-fill fill example-login --cdp http://127.0.0.1:9222 --target https://logi
 - タブは、`--target`（タブの id か URL の前方一致）が無ければ、登録の origin と同じ origin のタブが 1 つだけのときに選ぶ。
 - 欄はセレクタ（`--selector-identifier`・`--selector-password`・`--selector-totp`・`--selector-number`・`--selector-exp`・`--selector-exp-month`・`--selector-exp-year`・`--selector-cvc`・`--selector-name`）で指定できる。省略すると `autocomplete` 属性・`type`・`name`/`id` から推定する。
 - パスワードは `input[type=password]` にだけ入れる。見つかった欄から入れ、ID だけ・TOTP だけのページでもよい。
+- ページの origin はブラウザの `securityOrigin` だけで判定する。sandbox 付きのページなど opaque origin のページには入れない。
+- 登録の無い任意の値（カードの名義）の欄には触れない。
 - 戻り値は `{"filled": N, "origin": "...", "identifier_filled": true|false}` だけ。`N` が 0 なら終了コード 1。
 
 ### Step 4: 送信する

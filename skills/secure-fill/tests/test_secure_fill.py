@@ -74,13 +74,32 @@ class TotpTest(unittest.TestCase):
 class LabelTest(unittest.TestCase):
     def test_label(self):
         self.assertEqual(sf.validate_label("demo-login_1"), "demo-login_1")
-        for bad in ("", "-x", "a b", "x" * 65, "a;b"):
+        for bad in ("", "-x", "a b", "x" * 65, "a;b", "ok\n", "ok\nx"):
             with self.assertRaises(sf.SecureFillError):
                 sf.validate_label(bad)
 
     def test_service(self):
         with self.assertRaises(sf.SecureFillError):
             sf.validate_service("svc -w x")
+        for bad in ("svc\n", "svc\ndelete-generic-password"):
+            with self.assertRaises(sf.SecureFillError):
+                sf.validate_service(bad)
+
+
+class MainFrameTest(unittest.TestCase):
+    def frame(self, **f):
+        class FakeCdp:
+            def send(self, method, params=None, session=None):
+                return {"frameTree": {"frame": dict(f, loaderId="L1")}}
+        return sf.Page(FakeCdp(), None).main_frame()
+
+    def test_security_origin(self):
+        self.assertEqual(self.frame(securityOrigin="https://shop.example.com", url="https://shop.example.com/pay"),
+                         ("https://shop.example.com", "L1"))
+
+    def test_opaque_origin_does_not_fall_back_to_url(self):
+        for opaque in ("null", "://", ""):
+            self.assertEqual(self.frame(securityOrigin=opaque, url="https://shop.example.com/pay"), (None, "L1"))
 
 
 class CdpEndpointTest(unittest.TestCase):

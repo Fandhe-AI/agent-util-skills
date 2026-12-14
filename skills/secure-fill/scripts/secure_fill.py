@@ -31,8 +31,8 @@ DB_ENV = "SECURE_FILL_DB"
 DEFAULT_DB = os.path.join("~", ".local", "share", "secure-fill", "vault.db")
 DEFAULT_SERVICE = "secure-fill"
 SCHEMA_VERSION = "1"
-LABEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$")
-SERVICE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+LABEL_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._@-]{0,63}")
+SERVICE_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 CHECK_AAD = b"secure-fill/check/v1"
 CHECK_PLAIN = b"secure-fill"
 SCRYPT_N, SCRYPT_R, SCRYPT_P = 2**17, 8, 1
@@ -77,13 +77,13 @@ class SecureFillError(Exception):
 # ---------------------------------------------------------------- 入力検証（純粋関数）
 
 def validate_label(label):
-    if not LABEL_RE.match(label or ""):
+    if not LABEL_RE.fullmatch(label or ""):
         raise SecureFillError("ラベルは英数字で始まる 1〜64 文字（英数字 . _ @ -）にする", 2)
     return label
 
 
 def validate_service(service):
-    if not SERVICE_RE.match(service or ""):
+    if not SERVICE_RE.fullmatch(service or ""):
         raise SecureFillError("--keychain-service は英数字で始まる 1〜64 文字（英数字 . _ -）にする", 2)
     return service
 
@@ -370,10 +370,10 @@ def decrypt_entry(key, entry):
 
 def cmd_add(args):
     label = validate_label(args.label)
-    origin = normalize_origin(args.origin) if args.origin else None
+    if not args.origin:
+        raise SecureFillError("--origin が要る（入力してよい origin を登録に結び付ける）", 2)
+    origin = normalize_origin(args.origin)
     if args.kind == "login":
-        if not origin:
-            raise SecureFillError("login には --origin が要る", 2)
         if not args.identifier:
             raise SecureFillError("login には --identifier が要る", 2)
     path = db_path(args.db)
@@ -570,9 +570,13 @@ class Page:
         return self.cdp.send(method, params, self.session)
 
     def main_frame(self):
-        """ブラウザ側の main frame の origin と loaderId（ページの JS からは偽れない）。"""
+        """ブラウザ側の main frame の origin と loaderId（ページの JS からは偽れない）。
+
+        securityOrigin だけを正とする。opaque origin（sandbox 付きのページ等。"null"）は None になり、
+        url へは戻らない（url は opaque なページでも元の URL を示すため）。
+        """
         frame = self.send("Page.getFrameTree")["frameTree"]["frame"]
-        origin = page_origin_or_none(frame.get("securityOrigin") or "") or page_origin_or_none(frame.get("url"))
+        origin = page_origin_or_none(frame.get("securityOrigin") or "")
         return origin, frame.get("loaderId")
 
     def call(self, node_id, function):
@@ -658,9 +662,9 @@ def cmd_fill(args):
         entry = get_entry(conn, label)
         if args.totp and not entry["has_totp"]:
             raise SecureFillError("この登録には TOTP の secret が無い", 2)
-        wanted = entry["origin"] or (normalize_origin(args.expect_origin) if args.expect_origin else None)
+        wanted = entry["origin"]
         if not wanted:
-            raise SecureFillError("origin の無い登録は --expect-origin <url> が要る", 2)
+            raise SecureFillError("origin の無い登録は使えない（--origin を付けて --replace で登録し直す）", 2)
         ws_url, direct = resolve_cdp(args.cdp, args.allow_remote_cdp)
         cdp = CDP(ws_url)
         try:
@@ -679,7 +683,10 @@ def cmd_fill(args):
             data = decrypt_entry(load_key(conn, args), entry)
             filled, identifier_filled = 0, False
             for field, node_id in plan:
-                if insert(page, node_id, field_value(field, data, entry, page, node_id), expected):
+                value = field_value(field, data, entry, page, node_id)
+                if not value:
+                    continue  # 登録の無い任意の値（カードの名義）は欄に触れない
+                if insert(page, node_id, value, expected):
                     filled += 1
                     identifier_filled = identifier_filled or field == "identifier"
             data.clear()
@@ -750,7 +757,7 @@ def build_parser():
     login.add_argument("--replace", action="store_true")
     card = add_sub.add_parser("card", parents=[common])
     card.add_argument("label")
-    card.add_argument("--origin")
+    card.add_argument("--origin", required=True)
     card.add_argument("--replace", action="store_true")
     for p in (login, card):
         p.set_defaults(func=cmd_add)
@@ -767,7 +774,6 @@ def build_parser():
     fill.add_argument("--cdp", required=True, help="http://127.0.0.1:<port> か ws(s):// の URL")
     fill.add_argument("--target", help="タブの id か URL の前方一致")
     fill.add_argument("--totp", action="store_true", help="TOTP を生成して入力する")
-    fill.add_argument("--expect-origin", help="origin の無いカードの登録で、入力してよい origin（完全一致）")
     fill.add_argument("--allow-remote-cdp", action="store_true", help="loopback 以外の CDP を許す")
     for name in ("identifier", "password", "totp", "number", "exp", "exp-month", "exp-year", "cvc", "name"):
         flags = [f"--selector-{name}"]
