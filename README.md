@@ -141,7 +141,7 @@ org の GitHub Actions 利用分数（使用時間）を日次で集計し、cla
 
 - 保管は SQLite + AES-GCM。鍵は macOS のキーチェーン / Linux の Secret Service、無ければパスフレーズ（scrypt）
 - 値は隠し入力か stdin だけで受け取る。登録は人が端末で行い、値をチャットに書かせない
-- `fill` はページの origin を完全一致で確かめ（入力の直前にも再確認）、`DOM.focus` + `Input.insertText` で入れる。送信はせず、戻り値は件数と origin だけ
+- `fill` はページの origin を完全一致で確かめ（入力の直前にも再確認）、検証済みの欄の中で origin を確かめ直して値を設定する（確認と設定を 1 回の実行で行う）。送信はせず、戻り値は件数と origin だけ
 - カードは毎回端末で y/N を確かめる（tty が無ければ拒否。運用上の歯止めで、技術的な強制ではない）
 - 詳細は [skills/secure-fill/SKILL.md](skills/secure-fill/SKILL.md)、守れること・守れないことは [references/threat-model.md](skills/secure-fill/references/threat-model.md) を参照
 

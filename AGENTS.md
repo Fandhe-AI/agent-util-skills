@@ -110,7 +110,7 @@ Fandhe-AI/actions の reusable workflow を `@latest` で呼び出す wrapper）
   標準出力・標準エラー・例外の本文・traceback・ログ・CDP の応答本文の表示へ出す変更。戻り値の JSON に件数と
   origin 以外を足す変更
 - **注入式への値の埋め込み（P0）**: `Runtime.evaluate` / `Runtime.callFunctionOn` の式・関数の文字列へ値や
-  セレクタを埋め込む変更（値は `Input.insertText`、セレクタは `DOM.querySelectorAll` の引数だけで渡す）
+  セレクタを埋め込む変更（値と origin は `Runtime.callFunctionOn` の `arguments`、セレクタは `DOM.querySelectorAll` の引数だけで渡す）
 - **origin 確認の緩和（P0）**: 完全一致の比較を前方一致・ドメイン一致・ページの JS 由来の値へ変える変更、
   入力直前の origin / loaderId の再確認を外す変更、http を loopback 以外へ広げる変更、origin・識別子を
   AAD から外す変更

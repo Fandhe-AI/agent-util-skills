@@ -119,5 +119,59 @@ class CdpEndpointTest(unittest.TestCase):
             sf.resolve_cdp("file:///etc/passwd", False)
 
 
+
+class HiddenInputTest(unittest.TestCase):
+    def test_echo_fallback_is_refused(self):
+        import getpass
+        import warnings
+        orig = sf.getpass.getpass
+
+        def fake(prompt):
+            warnings.warn("Can not control echo on the terminal.", getpass.GetPassWarning)
+            return "echoed"
+        sf.getpass.getpass = fake
+        try:
+            with self.assertRaises(sf.SecureFillError):
+                sf.hidden_input("x: ")
+        finally:
+            sf.getpass.getpass = orig
+
+
+class InsertTest(unittest.TestCase):
+    def page(self, value):
+        sent = []
+
+        class FakeCdp:
+            def send(self, method, params=None, session=None):
+                sent.append((method, params))
+                if method == "Page.getFrameTree":
+                    return {"frameTree": {"frame": {"securityOrigin": "https://shop.example.com", "loaderId": "L1"}}}
+                if method == "DOM.resolveNode":
+                    return {"object": {"objectId": "O1"}}
+                return {"result": {"value": value}}
+        return sf.Page(FakeCdp(), None), sent
+
+    def test_value_goes_to_the_node_as_an_argument(self):
+        page, sent = self.page(4)
+        secret = "notarealvalue"
+        self.assertTrue(sf.insert(page, 7, secret, ("https://shop.example.com", "L1")))
+        call = [p for m, p in sent if m == "Runtime.callFunctionOn"][0]
+        self.assertEqual(call["objectId"], "O1")
+        self.assertEqual(call["arguments"], [{"value": secret}, {"value": "https://shop.example.com"}])
+        self.assertNotIn(secret, call["functionDeclaration"])
+        self.assertFalse([m for m, _ in sent if m in ("Input.insertText", "DOM.focus")])
+
+    def test_origin_mismatch_in_the_node(self):
+        page, _ = self.page(-2)
+        with self.assertRaises(sf.SecureFillError):
+            sf.insert(page, 7, "x", ("https://shop.example.com", "L1"))
+
+    def test_page_changed_before_insert(self):
+        page, sent = self.page(4)
+        with self.assertRaises(sf.SecureFillError):
+            sf.insert(page, 7, "x", ("https://shop.example.com", "L2"))
+        self.assertFalse([m for m, _ in sent if m == "Runtime.callFunctionOn"])
+
+
 if __name__ == "__main__":
     unittest.main()

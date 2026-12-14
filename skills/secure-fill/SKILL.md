@@ -3,7 +3,7 @@ name: secure-fill
 description: >
   ログイン情報（ID・パスワード・TOTP）とクレジットカードを暗号化して手元に保管し、値を LLM に見せずに
   ブラウザのフォームへ自動入力する。ラベルと CDP（Chrome DevTools Protocol）の入力先だけを受け取り、
-  origin の完全一致を確かめて DOM.focus + Input.insertText で入れる（送信はしない）。
+  origin の完全一致を確かめ、検証済みの欄の中で origin を確かめ直して値を設定する（送信はしない）。
   「ログインを自動入力して」「パスワードを見せずに入力して」「カード情報をフォームに入れて」
   「認証情報を保管して」で使用。Claude Code・OpenClaw・Playwright MCP / Chrome の CDP 向け。
 model: sonnet

@@ -39,7 +39,7 @@ skills/                               -- 本リポジトリが上流ソースと
     tests/                            -- rev-pin.test.mjs（FF_REV 固定・テンプレート整合検証）、test_rebrand.py（check_site・scaffold・verify_attribution・update-snapshot の回帰テスト。名前は旧構成の名残）、fixtures/
   secure-fill/
     references/                       -- threat-model.md（守れること・守れないこと・運用の注意）
-    scripts/                          -- secure_fill.py（add / list / rm / fill。SQLite + AES-GCM・鍵は keychain / Secret Service / passphrase・CDP で origin 確認後に insertText）、requirements.txt（cryptography・websockets）
+    scripts/                          -- secure_fill.py（add / list / rm / fill。SQLite + AES-GCM・鍵は keychain / Secret Service / passphrase・CDP で origin 確認後に検証済みの欄へ値を設定）、requirements.txt（cryptography・websockets）
     tests/                            -- test_secure_fill.py（origin 正規化・カード番号・有効期限・TOTP・ラベル・CDP 宛先の回帰テスト。標準ライブラリのみ）
 .agents/skills/                       -- vendored スキル（消費専用。npx skills update で同期・直接編集しない）
   comment-code/ contribute-skill/ create-commit/ create-issue/ create-issue-tree/ create-plan/ create-pr/

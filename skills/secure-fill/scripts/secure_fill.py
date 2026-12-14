@@ -10,6 +10,7 @@
 import argparse
 import base64
 import getpass
+import warnings
 import hashlib
 import hmac
 import ipaddress
@@ -175,6 +176,16 @@ def totp(secret_b32, at=None, digits=6, period=30):
 
 # ---------------------------------------------------------------- 値の受け取り
 
+def hidden_input(prompt):
+    """端末で隠し入力する。エコーを止められなければ（getpass が通常入力へ戻る前に）中止する。"""
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", getpass.GetPassWarning)
+        try:
+            return getpass.getpass(prompt)
+        except getpass.GetPassWarning:
+            raise SecureFillError("端末のエコーを止められないため、隠し入力を中止した", 2) from None
+
+
 class SecretInput:
     """値を tty の隠し入力か、stdin の 1 行ずつで受け取る。"""
 
@@ -183,7 +194,7 @@ class SecretInput:
 
     def read(self, prompt, optional=False):
         if self.interactive:
-            value = getpass.getpass(prompt)
+            value = hidden_input(prompt)
         else:
             line = sys.stdin.readline()
             if not line and not optional:
@@ -280,8 +291,8 @@ def read_passphrase(args, confirm):
         os.close(os.open("/dev/tty", os.O_RDWR))
     except OSError:
         raise SecureFillError("パスフレーズの入力に端末が要る（--passphrase-stdin を使う）", 2) from None
-    first = getpass.getpass("保管庫のパスフレーズ: ")
-    if confirm and getpass.getpass("もう一度: ") != first:
+    first = hidden_input("保管庫のパスフレーズ: ")
+    if confirm and hidden_input("もう一度: ") != first:
         raise SecureFillError("パスフレーズが一致しない", 2)
     if len(first) < 8:
         raise SecureFillError("パスフレーズは 8 文字以上にする", 2)
@@ -579,13 +590,6 @@ class Page:
         origin = page_origin_or_none(frame.get("securityOrigin") or "")
         return origin, frame.get("loaderId")
 
-    def call(self, node_id, function):
-        obj = self.send("DOM.resolveNode", {"nodeId": node_id})["object"]["objectId"]
-        res = self.send("Runtime.callFunctionOn", {
-            "objectId": obj, "functionDeclaration": function, "returnByValue": True,
-        })
-        return res.get("result", {}).get("value")
-
 
 def node_info(page, node_id):
     node = page.send("DOM.describeNode", {"nodeId": node_id})["node"]
@@ -627,17 +631,42 @@ def find_field(page, root, field, selector):
     return None
 
 
+# 検証済みのノードの中で、origin の確認と値の設定を 1 回の実行で行う（focus の移動や iframe に左右されない）。
+# 値と origin は arguments で渡し、関数の文字列には埋め込まない。戻り値: 設定後の長さ、-2 は確認の不一致。
+SET_VALUE_JS = """function(v, want) {
+  if (!this.isConnected || window.top !== window || location.origin !== want) return -2;
+  const proto = this instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+  const desc = Object.getOwnPropertyDescriptor(proto, 'value');
+  if (!(this instanceof proto.constructor) || !desc || !desc.set) return -2;
+  this.focus();
+  desc.set.call(this, v);
+  this.dispatchEvent(new Event('input', {bubbles: true}));
+  this.dispatchEvent(new Event('change', {bubbles: true}));
+  return typeof this.value === 'string' ? this.value.length : -1;
+}"""
+
+
 def insert(page, node_id, text, expected):
-    """origin と loaderId を入力の直前に確かめ直し、欄を空にして focus してから insertText する。"""
-    page.call(node_id, "function(){ if ('value' in this) this.value = ''; }")
-    page.send("DOM.focus", {"nodeId": node_id})
-    focused = page.call(node_id, "function(){ return document.activeElement === this; }")
-    if focused is not True:
-        raise SecureFillError("欄に focus できない")
+    """入力の直前に main frame の origin・loaderId を CDP で確かめ、検証済みのノードの中で値を設定する。
+
+    - 前提: node_id は main frame の文書から探した欄。ページが読み込み直されると objectId が無効になり失敗する
+    - エラー: 確認の不一致・ノードの消失は SecureFillError（値は入れない）
+    """
     if page.main_frame() != expected:
         raise SecureFillError("入力の直前にページが変わった（origin か読み込みが違う）。中止した")
-    page.send("Input.insertText", {"text": text})
-    length = page.call(node_id, "function(){ return typeof this.value === 'string' ? this.value.length : -1; }")
+    try:
+        obj = page.send("DOM.resolveNode", {"nodeId": node_id})["object"]["objectId"]
+        res = page.send("Runtime.callFunctionOn", {
+            "objectId": obj, "functionDeclaration": SET_VALUE_JS, "returnByValue": True,
+            "arguments": [{"value": text}, {"value": expected[0]}],
+        })
+    except CDPError:
+        raise SecureFillError("入力の直前に欄かページが変わった。中止した") from None
+    if "exceptionDetails" in res:
+        raise SecureFillError("欄に値を設定できなかった。中止した")
+    length = res.get("result", {}).get("value")
+    if length == -2:
+        raise SecureFillError("入力先の欄の origin が期待と一致しない。中止した")
     return isinstance(length, int) and length > 0
 
 
