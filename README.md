@@ -1,6 +1,6 @@
 # Agent Util Skills
 
-Claude Code・Codex・OpenCode・Hermes Agent・Gemini CLI・Muse Code で使えるユーティリティスキル集。`create-html-report`（自己完結 HTML レポート生成）と `setup-firebase-hosting`（Firebase Hosting 公開環境構築）の 2 スキルを、開発ワークフロースキル集 [Fandhe-AI/agent-cli-skills](https://github.com/Fandhe-AI/agent-cli-skills) から本リポジトリへ移設して独立管理する。加えて `create-pitch-deck`（企画提案スライド生成）、`create-design-doc`（UI/UX 設計資料生成）、`setup-github-pages`（GitHub Pages ドキュメントサイト構築・更新）、`actions-usage-dashboard`（org の Actions 利用分数を日次集計し Dashboard 型 Artifact で可視化）を本リポジトリで新規開発し、合わせて 6 スキルを上流ソースとして管理する。
+Claude Code・Codex・OpenCode・Hermes Agent・Gemini CLI・Muse Code で使えるユーティリティスキル集。`create-html-report`（自己完結 HTML レポート生成）と `setup-firebase-hosting`（Firebase Hosting 公開環境構築）の 2 スキルを、開発ワークフロースキル集 [Fandhe-AI/agent-cli-skills](https://github.com/Fandhe-AI/agent-cli-skills) から本リポジトリへ移設して独立管理する。加えて `create-pitch-deck`（企画提案スライド生成）、`create-design-doc`（UI/UX 設計資料生成）、`setup-github-pages`（GitHub Pages ドキュメントサイト構築・更新）、`actions-usage-dashboard`（org の Actions 利用分数を日次集計し Dashboard 型 Artifact で可視化）、`secure-fill`（ログイン情報・カードを暗号化して保管し、値を LLM に見せずに CDP でフォームへ入力）を本リポジトリで新規開発し、合わせて 7 スキルを上流ソースとして管理する。
 
 インストールには [vercel-labs/skills](https://github.com/vercel-labs/skills) CLI を使用する。
 
@@ -135,6 +135,16 @@ org の GitHub Actions 利用分数（使用時間）を日次で集計し、cla
 - モデルはデータ本体の JSON を読まず、スクリプトが出す要約とパスだけを扱う。データを添付すると Artifact を開ける人は元データ（非公開リポ名を含む）を読める点に注意する
 - 詳細は [skills/actions-usage-dashboard/SKILL.md](skills/actions-usage-dashboard/SKILL.md)、換算式・権限は [references/data-sources.md](skills/actions-usage-dashboard/references/data-sources.md) を参照
 
+### secure-fill
+
+ログイン情報（ID・パスワード・TOTP）とクレジットカードを手元の暗号化 DB に保管し、ラベルとブラウザの CDP エンドポイントだけで、値を LLM に見せずにフォームへ入力する。Claude Code・OpenClaw など組み込みの保管庫を持たないエージェント向け。「ログインを自動入力して」「パスワードを見せずに入力して」などで使用する。
+
+- 保管は SQLite + AES-GCM。鍵は macOS のキーチェーン / Linux の Secret Service、無ければパスフレーズ（scrypt）
+- 値は隠し入力か stdin だけで受け取る。登録は人が端末で行い、値をチャットに書かせない
+- `fill` はページの origin を完全一致で確かめ（入力の直前にも再確認）、検証済みの欄の中で origin を確かめ直して値を設定する（確認と設定を 1 回の実行で行う）。送信はせず、戻り値は件数と origin だけ
+- カードは毎回端末で y/N を確かめる（tty が無ければ拒否。運用上の歯止めで、技術的な強制ではない）
+- 詳細は [skills/secure-fill/SKILL.md](skills/secure-fill/SKILL.md)、守れること・守れないことは [references/threat-model.md](skills/secure-fill/references/threat-model.md) を参照
+
 各スキルのネットワーク・sandbox 実行要件は [docs/skill-network-requirements.md](docs/skill-network-requirements.md) を参照。
 
 ## リポジトリ構成
@@ -147,7 +157,7 @@ org の GitHub Actions 利用分数（使用時間）を日次で集計し、cla
 
 - 本リポジトリ側で `.agents/skills/` を直接編集しない。修正は上流リポジトリへ行う
 - 上流の `source` を持つ vendored スキルへ手元で修正を加えた場合の PR 作成・upstream 反映は `contribute-skill` スキル（vendored 側に含まれる）を使う
-- 自前で管理する 6 スキル（`create-html-report` / `setup-firebase-hosting` / `create-pitch-deck` / `create-design-doc` / `setup-github-pages` / `actions-usage-dashboard`）だけが `skills/` 配下の実ディレクトリであり、通常の編集フロー（`skill-author` への委譲 + `update-docs`）に従う
+- 自前で管理する 7 スキル（`create-html-report` / `setup-firebase-hosting` / `create-pitch-deck` / `create-design-doc` / `setup-github-pages` / `actions-usage-dashboard` / `secure-fill`）だけが `skills/` 配下の実ディレクトリであり、通常の編集フロー（`skill-author` への委譲 + `update-docs`）に従う
 
 ## 関連リポジトリ
 
