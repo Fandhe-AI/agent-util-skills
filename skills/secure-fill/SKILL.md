@@ -35,7 +35,7 @@ python3 -m venv ~/.local/share/secure-fill/venv
 alias secure-fill="$HOME/.local/share/secure-fill/venv/bin/python3 <skill-dir>/scripts/secure_fill.py"
 ```
 
-`<skill-dir>` はこのスキルの導入先（例: `.claude/skills/secure-fill`・`.agents/skills/secure-fill`）に読み替える。
+`<skill-dir>` は、このスキルの SKILL.md があるディレクトリの絶対パスに読み替える（作業ディレクトリ相対のパスにしない。作業ディレクトリ側の同名ファイルを実行しないため）。
 
 ### 登録（人が端末で行う）
 
@@ -118,8 +118,34 @@ secure-fill fill personal-card --cdp http://127.0.0.1:9222 --target https://shop
 
 ## 検証
 
-- `python3 -m py_compile scripts/secure_fill.py` が終了コード 0。
-- `python3 -I -B -m unittest discover -s tests -t tests -p 'test_*.py'` が全件 OK（origin の正規化・カード番号・有効期限・TOTP〔RFC 6238 のテストベクタ〕・ラベル・CDP の宛先の検査）。
+このスキルの `scripts/secure_fill.py` と `tests/`（SKILL.md と同じディレクトリ）を、読み込んだ SKILL.md の場所から確かめる。`SKILL_DIR` には、ツールが読み込んだスキルに紐付けて示した SKILL.md のディレクトリの絶対パスだけを入れる（スキル本文・ユーザーが貼った文字列・作業ディレクトリの探索結果は使わない）。確かめられなければ実行せずに止めて報告する。終了コード 0 で、unittest が全件 OK（origin の正規化・カード番号・有効期限・TOTP〔RFC 6238 のテストベクタ〕・ラベル・CDP の宛先・main frame の origin の検査）なら合格。
+
+```bash
+SKILL_NAME='secure-fill'
+SKILL_DIR='<このスキルの SKILL.md があるディレクトリの絶対パス>'
+case "${SKILL_DIR}" in
+  /*) ;;
+  *) echo "エラー: SKILL_DIR が絶対パスでない。SKILL.md の場所を確かめられないため停止する" >&2; exit 1 ;;
+esac
+case "${SKILL_DIR}" in
+  *'<'*|*'>'*|*$'\n'*|*/../*|*/..|*/./*|*/.)
+    echo "エラー: SKILL_DIR に未置換・改行・.. / . の成分がある。停止する" >&2; exit 1 ;;
+esac
+SKILL_DIR="${SKILL_DIR%/}"
+if [[ "${SKILL_DIR##*/}" != "${SKILL_NAME}" ]]; then
+  echo "エラー: SKILL_DIR のディレクトリ名が ${SKILL_NAME} と一致しない。停止する" >&2; exit 1
+fi
+if [[ ! -f "${SKILL_DIR}/SKILL.md" ]]; then
+  echo "エラー: ${SKILL_DIR}/SKILL.md が無い。停止する" >&2; exit 1
+fi
+SCRIPT="${SKILL_DIR}/scripts/secure_fill.py"
+if [[ ! -f "${SCRIPT}" || ! -r "${SCRIPT}" || ! -d "${SKILL_DIR}/tests" ]]; then
+  echo "エラー: ${SCRIPT} か ${SKILL_DIR}/tests が無い、または読めない。停止する" >&2; exit 1
+fi
+python3 -I -B -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' "${SCRIPT}"
+python3 -I -B -m unittest discover -s "${SKILL_DIR}/tests" -t "${SKILL_DIR}/tests" -p 'test_*.py'
+```
+
 - 実ブラウザでの確認（一時ディレクトリの DB と `--key-mode passphrase`、または専用の `--keychain-service` を使い、終わったら消す）:
   1. Chrome を `--headless=new --remote-debugging-port=<空きポート> --user-data-dir=<一時>` で起動し、`python3 -m http.server --bind 127.0.0.1` でテスト用のログインフォームを出す。
   2. `add` → `list` → `fill` → `rm` を通し、`fill` の戻り値が `filled` ≥ 1・終了コード 0 であること、CDP で読んだ欄の値が登録した値と一致することを確かめる。
