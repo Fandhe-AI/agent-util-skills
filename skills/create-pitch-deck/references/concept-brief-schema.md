@@ -3,7 +3,7 @@
 `create-pitch-deck` と `create-design-doc` が共有する合意文書 `concept-brief.md` の構成。
 **両スキルで内容が食い違わないための共通の中間成果物**であり、本ファイルは両スキルの
 `references/` に同一内容で置く（各スキルが単独導入されても自己完結して読めるようにするため。
-`.claude/rules/skill-authoring.md` の導入先非依存性に従う）。
+導入先に依存しない書き方にする）。
 
 ## 位置づけ
 

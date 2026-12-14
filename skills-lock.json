@@ -61,6 +61,18 @@
       "skillPath": "skills/github-docs/SKILL.md",
       "computedHash": "777cbd7e2137beeb42f66f0f13c90ed97b69ffe0dcc217ab2edeb423d2294d53"
     },
+    "google-gemini-cli": {
+      "source": "Fandhe-AI/agent-reference-skills",
+      "sourceType": "github",
+      "skillPath": "skills/google-gemini-cli/SKILL.md",
+      "computedHash": "1fc2f0ead7991c1ac11bb6b234a6e3e5d7599e404bb3be1a8d39ac4da52236f6"
+    },
+    "hermes-agent": {
+      "source": "Fandhe-AI/agent-reference-skills",
+      "sourceType": "github",
+      "skillPath": "skills/hermes-agent/SKILL.md",
+      "computedHash": "850e71b498382af9c4b28b9ccddf69a8fc7cafa46cadfdc06cdd8cf9e0b4b18b"
+    },
     "implement-issue": {
       "source": "Fandhe-AI/agent-cli-skills",
       "sourceType": "github",
@@ -90,6 +102,18 @@
       "sourceType": "github",
       "skillPath": "skills/init-claude/SKILL.md",
       "computedHash": "760571ab7ee4933dcec9b23fb3402dcee5cce55909ba7889eb276a21c17d50b0"
+    },
+    "meta-muse-code": {
+      "source": "Fandhe-AI/agent-reference-skills",
+      "sourceType": "github",
+      "skillPath": "skills/meta-muse-code/SKILL.md",
+      "computedHash": "2f50b876234f60167fb79ae60f4d55513383de24ad71ad99efb7a68ff7a2e302"
+    },
+    "openai-codex": {
+      "source": "Fandhe-AI/agent-reference-skills",
+      "sourceType": "github",
+      "skillPath": "skills/openai-codex/SKILL.md",
+      "computedHash": "76d1d53d005e6f8a1a67809f537239e739ffe77159072c5f58bf95aa0637b947"
     },
     "project-add-items": {
       "source": "Fandhe-AI/agent-cli-skills",

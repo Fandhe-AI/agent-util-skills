@@ -26,8 +26,6 @@ user-invocable: true
 - **完全な静的サイト**であること（サーバー処理・API・DB を持たない）。動的処理が要るなら Cloud Run 等を検討する（後述の「他サービスを選ばない理由」参照）
 - ビルドコマンドを 1 つ叩けば出力ディレクトリ（`dist/` 等）が完成すること
 
-**sandbox 環境での実行について:** `bootstrap-firebase.sh` は `gcloud auth login` のブラウザ認証・GCP/Firebase API 呼び出し・`gh secret set` などネットワーク越しの認証操作を必須とするため、sandbox（ネットワーク制限下）では実行できません。認証済みのローカル端末または CI 上で実行してください。`firebase.json` の作成やローカル検証（Step 3-4）はネットワーク不要なため sandbox でも実行可能です。
-
 ## 最初にユーザーへ確認すること
 
 ### 1. Firebase 利用規約の承諾（**Google アカウントにつき 1 回・コンソールでしか行えない**）
@@ -417,6 +415,10 @@ npx --yes "firebase-tools@${FIREBASE_TOOLS_VERSION}" hosting:channel:list --proj
 ## 鍵管理の将来方針
 
 鍵ベース認証（本スクリプトの発行記録方式）は削除根拠を GCP 側に限定する設計だが、鍵そのものの発行・失効・ローテーションという運用コストは残る。Workload Identity Federation（OIDC）へ移行すれば長期有効な鍵を発行しない構成にできるため、鍵管理の必要性自体を解消する根本解決になる。本スキルは構成の単純さを優先して鍵 + 発行記録方式を採るが、長期運用では WIF 移行を検討する。
+
+## sandbox 環境での実行
+
+`bootstrap-firebase.sh` は `gcloud auth login` のブラウザ認証・GCP/Firebase API 呼び出し・`gh secret set` などネットワーク越しの認証操作を必須とするため、sandbox（ネットワーク制限下）では実行できない。認証済みのローカル端末または CI 上で実行する。`firebase.json` の作成やローカル検証（Step 3-4）はネットワーク不要なため sandbox でも実行できる。このスキル自体は `.git`・`.agents`・`.codex` へ書かない（コミット・PR は `create-commit` / `create-pr` に任せる）。Codex の対話セッションでは承認による昇格を求める。`codex exec` のように昇格要求が出ない環境では、実行できなかったことを報告して止める（案内は、必要な権限を許可した permissions プロファイルで実行し直すか、ユーザーが自分で実行する）。
 
 ## 関連
 

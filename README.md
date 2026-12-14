@@ -1,6 +1,6 @@
 # Agent Util Skills
 
-Claude Code 向けのユーティリティスキル集。`create-html-report`（自己完結 HTML レポート生成）と `setup-firebase-hosting`（Firebase Hosting 公開環境構築）の 2 スキルを、開発ワークフロースキル集 [Fandhe-AI/agent-cli-skills](https://github.com/Fandhe-AI/agent-cli-skills) から本リポジトリへ移設して独立管理する。加えて `create-pitch-deck`（企画提案スライド生成）、`create-design-doc`（UI/UX 設計資料生成）、`setup-github-pages`（GitHub Pages ドキュメントサイト構築・更新）、`actions-usage-dashboard`（org の Actions 利用分数を日次集計し Dashboard 型 Artifact で可視化）、`secure-fill`（ログイン情報・カードを暗号化して保管し、値を LLM に見せずに CDP でフォームへ入力）を本リポジトリで新規開発し、合わせて 7 スキルを上流ソースとして管理する。
+Claude Code・Codex・OpenCode・Hermes Agent・Gemini CLI・Muse Code で使えるユーティリティスキル集。`create-html-report`（自己完結 HTML レポート生成）と `setup-firebase-hosting`（Firebase Hosting 公開環境構築）の 2 スキルを、開発ワークフロースキル集 [Fandhe-AI/agent-cli-skills](https://github.com/Fandhe-AI/agent-cli-skills) から本リポジトリへ移設して独立管理する。加えて `create-pitch-deck`（企画提案スライド生成）、`create-design-doc`（UI/UX 設計資料生成）、`setup-github-pages`（GitHub Pages ドキュメントサイト構築・更新）、`actions-usage-dashboard`（org の Actions 利用分数を日次集計し Dashboard 型 Artifact で可視化）、`secure-fill`（ログイン情報・カードを暗号化して保管し、値を LLM に見せずに CDP でフォームへ入力）を本リポジトリで新規開発し、合わせて 7 スキルを上流ソースとして管理する。
 
 インストールには [vercel-labs/skills](https://github.com/vercel-labs/skills) CLI を使用する。
 
@@ -8,19 +8,69 @@ Claude Code 向けのユーティリティスキル集。`create-html-report`（
 
 ```bash
 # スキル一覧を表示
-npx skills add github:Fandhe-AI/agent-util-skills --list
+npx skills add Fandhe-AI/agent-util-skills --list
 
-# 特定のスキルを追加（例: create-html-report）
-npx skills add github:Fandhe-AI/agent-util-skills --skill create-html-report
+# 特定のスキルを追加（例: create-html-report。Codex・OpenCode などの .agents/skills へ）
+npx skills add Fandhe-AI/agent-util-skills --skill create-html-report -a codex -y
 
 # 複数のスキルを追加
-npx skills add github:Fandhe-AI/agent-util-skills --skill create-html-report --skill setup-firebase-hosting
+npx skills add Fandhe-AI/agent-util-skills --skill create-html-report --skill setup-firebase-hosting -a codex -y
 
-# 全スキルを追加
-npx skills add github:Fandhe-AI/agent-util-skills --all
+# 全スキルを追加（`--all` は全エージェントへ入れるので、`-a` で指定するなら `--skill '*'` を使う）
+npx skills add Fandhe-AI/agent-util-skills --skill '*' -a codex -y
 ```
 
-デフォルトではシンボリックリンクとして `.claude/skills/` に追加される。`--copy` でファイルコピー、`-g` でグローバル（`~/.claude/skills/`）にインストールできる。
+Claude Code へは `-a claude-code` を指定する（`.claude/skills/` に追加される）。`--copy` でファイルコピー、`-g` でグローバルにインストールできる。ツールごとの配置・起動・引数・承認の違いは次節を参照。
+
+## Claude Code・Codex・OpenCode・Hermes Agent・Gemini CLI・Muse Code での使い方
+
+スキルは 6 ツール（Claude Code・Codex・OpenCode・Hermes Agent・Gemini CLI・Muse Code）のどれで読んでも同じ手順で動くように書く（規約は [tool-neutral-skills.md](./.claude/rules/tool-neutral-skills.md)、静的検査は `.github/scripts/check-tool-neutral.sh --strict` で CI の Skill structure check が実行する）。違うのは配置場所・起動の仕方・引数の渡し方・承認の書き方だけである（`actions-usage-dashboard` のように、出力先が claude.ai の Artifact であるスキルは、その公開の Step が Claude の Artifact に依存する）。ただし同梱スクリプトを使うスキルは、読み込んだ SKILL.md があるディレクトリ（SKILL.md ファイル自体ではなくその親ディレクトリ）の絶対パス（`SKILL_DIR`）を、ツールが読み込んだスキルに紐付けて提示する情報から取得できることが前提になる。Codex は取得できる。Claude Code はプロジェクト領域では起動結果のベースディレクトリで確かめた。ユーザー領域（`-g`）は実機で未確認で、場所を確かめられない場合は同梱スクリプトを使う Step の前で止まる。OpenCode・Hermes Agent・Gemini CLI・Muse Code は取得元が未検証のため、絶対パスが出ていれば使い、出ていなければ推測せず、同梱スクリプトを実行する Step の前で停止して報告する。
+
+| 項目 | Claude Code | Codex | OpenCode |
+|------|-------------|-------|----------|
+| 配置場所 | `.claude/skills` | `.agents/skills` | `.opencode/skills`・`.claude/skills`・`.agents/skills`（同名は `.agents` が勝つ） |
+| `npx skills add` の指定 | `-a claude-code` | `-a codex` | `-a codex`（`.agents/skills` に置かれる） |
+| 起動 | `/create-html-report` | `$create-html-report`（説明に合う依頼なら暗黙にも起動） | 依頼文に `@create-html-report`、または説明に合う依頼での自動選択 |
+| 非対話実行 | `claude -p` | `codex exec` | `opencode run` |
+
+Codex・OpenCode へは `npx skills add Fandhe-AI/agent-util-skills --skill create-html-report -a codex -y` のように指定する（`.agents/skills` に置かれ、`.claude/skills` には触れない）。Claude Code へは `-a claude-code` を指定する。
+
+### 引数
+
+引数は置換されず、起動時の文字列としてそのまま渡る（Codex・OpenCode で実機確認済み。Claude Code では `$ARGUMENTS` を持たないスキルに `ARGUMENTS: <値>` が追記される）。スキルは「起動時に渡された文字列を引数とする」と読み、無ければ確認する。
+
+```text
+/create-html-report 四半期の比較レポート          # Claude Code
+$create-html-report 四半期の比較レポート          # Codex
+@create-html-report 四半期の比較レポート          # OpenCode（依頼文の中に書く）
+```
+
+### 起動時の承認の書き方
+
+- 確認を省きたいときは、起動時の指示に「確認なしでコミットまで進めてよい」「この計画で実装してよい」のように書く。書かずに非対話で実行すると、スキルは書き込み前の確認で止まり、確認事項を報告して終わる。
+- 起動を頼むこと自体（「コミットして」「Issue を実装して」）は承認にならない。
+- 安全上の確認（秘密情報の検出、削除・公開範囲・保護設定の変更のような元に戻せない操作）は、起動時の指示では省けない。Codex は本文の文言だけでは守りきれないことがあり、`.codex/rules` の `prefix_rule`（`decision = "prompt"`）で実行側でも止められる（規約の「ユーザーへの確認と承認」節）。
+
+### Hermes Agent・Gemini CLI・Muse Code での使い方
+
+`-a codex` で `.agents/skills` に入れれば、Codex・OpenCode に加えて Gemini CLI・Hermes Agent・Muse Code も同じ場所から読む。専用のセットアップスキル（init / update 系）は Hermes Agent・Gemini CLI・Muse Code 用には作らない。
+
+```bash
+# 1 回で Codex・OpenCode・Gemini CLI・Hermes Agent・Muse Code に入れる（project の .agents/skills）
+npx skills add Fandhe-AI/agent-util-skills --skill create-html-report -a codex -y
+```
+
+| ツール | 導入後に必要なこと | 根拠 |
+|--------|--------------------|------|
+| Gemini CLI | フォルダを trust する（未 trust だと project のスキルは 0 件）。AGENTS.md を読ませるなら設定の `context.fileName` に `["AGENTS.md","GEMINI.md"]` を置く。`gemini skills list` で確認する | trust と一覧は実測（0.41.2）。`context.fileName` は docs |
+| Hermes Agent | `hermes skills trust` を実行する（実行前は 0 件）。`-a hermes-agent`（`.hermes/skills`）と併用しない。同名が両方にあると警告なしで両方とも一覧から消える | 実測（v1.0.3） |
+| Muse Code | project のスキルは workspace を trust したときだけ読まれる。skills CLI に agent ID が無いので `-a codex` で入れる。`.claude/skills` も走査するため同名を両方に置くと重複し得る。`muse skills list` で確認する | docs のみ（未導入・未実測） |
+
+- global に入れるとき、`-a codex -g` の `~/.agents/skills` は Codex・Gemini CLI・Muse Code が読む（出典は skills CLI と各ツールの docs で、実測ではない）。Hermes Agent は `-a hermes-agent -g`（`~/.hermes/skills`）で入れる。
+- 引数は Hermes Agent・Gemini CLI・Muse Code とも `$ARGUMENTS` 置換に頼れない。起動時の依頼文として渡す（Gemini・Muse は docs に引数置換の記述が無く、いずれも未実測）。
+- 指示ファイルは Hermes が `.hermes.md` > `AGENTS.override.md` > `AGENTS.md` > `CLAUDE.md`、Gemini が `GEMINI.md`、Muse が `AGENTS.md` / `CLAUDE.md` 等（いずれも docs）。
+- 非対話での実行例は実測していないので載せない。スキルの起動の書き方・承認・sandbox の挙動も Hermes Agent・Gemini CLI・Muse Code では未確認である。規約と実測・docs の区別は [tool-neutral-skills.md](./.claude/rules/tool-neutral-skills.md) を参照。
+- Codex の既定 sandbox は `.git`・`.agents`・`.codex` を読み取り専用にする。`codex exec` では昇格の要求が出ないため、`.git` に書くスキルは `.git` を書き込み可にした permissions で実行するか、ユーザーが自分で実行する。
 
 ## スキル一覧
 
@@ -103,7 +153,7 @@ org の GitHub Actions 利用分数（使用時間）を日次で集計し、cla
 
 ## vendored スキルの扱い
 
-`.agents/skills/` 配下と `skills-lock.json` は [Fandhe-AI/agent-cli-skills](https://github.com/Fandhe-AI/agent-cli-skills)（開発ワークフロースキル 24 件）と [Fandhe-AI/agent-reference-skills](https://github.com/Fandhe-AI/agent-reference-skills)（`github-docs` / `anthropic-claude-code` / `anthropic-claude-code-extend`）からの **消費専用の取り込みコピー**である。`.github/workflows/update-external.yml` が日次で上流の変更を取り込み、`skills-lock.json` の `computedHash` を同期する。
+`.agents/skills/` 配下と `skills-lock.json` は [Fandhe-AI/agent-cli-skills](https://github.com/Fandhe-AI/agent-cli-skills)（開発ワークフロースキル 24 件）と [Fandhe-AI/agent-reference-skills](https://github.com/Fandhe-AI/agent-reference-skills)（`github-docs` / `anthropic-claude-code` / `anthropic-claude-code-extend` / `openai-codex` / `hermes-agent` / `google-gemini-cli` / `meta-muse-code`）からの **消費専用の取り込みコピー**である。`.github/workflows/update-external.yml` が日次で上流の変更を取り込み、`skills-lock.json` の `computedHash` を同期する。
 
 - 本リポジトリ側で `.agents/skills/` を直接編集しない。修正は上流リポジトリへ行う
 - 上流の `source` を持つ vendored スキルへ手元で修正を加えた場合の PR 作成・upstream 反映は `contribute-skill` スキル（vendored 側に含まれる）を使う

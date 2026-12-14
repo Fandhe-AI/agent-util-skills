@@ -1,0 +1,427 @@
+#!/usr/bin/env python3
+"""``check-tool-neutral.sh`` の回帰テスト。
+
+静的検査は「検出できること」が仕事なので、緑になるだけでは何も証明しない。
+一時ディレクトリへ fixture のリポジトリ（skills/ と .claude/agents/）を作り、
+bash スクリプトを subprocess で実行して終了コードと結果行を確かめる。
+
+実行:
+    python3 .github/scripts/test_check_tool_neutral.py
+
+使う bash は環境変数 ``TOOL_NEUTRAL_BASH``（既定 ``bash``）で切り替える。
+macOS の /bin/bash（3.2）と PATH 上の bash 5 の両方で通すための口。
+規約 tool-neutral-skills.md の「同梱スクリプト」正規形のフェンスも抜き出して実行する。
+標準ライブラリの unittest のみを使う。
+"""
+
+from __future__ import annotations
+
+import os
+import pathlib
+import re
+import shutil
+import shlex
+import subprocess
+import tempfile
+import unittest
+
+SCRIPT = pathlib.Path(__file__).resolve().parent / "check-tool-neutral.sh"
+BASH = os.environ.get("TOOL_NEUTRAL_BASH", "bash")
+MARKER = "<!-- tool-neutral: allow -->"
+RESULT_RE = re.compile(
+    r"^TOOL_NEUTRAL_RESULT violations=(\d+) missing_sandbox=(\d+) allowed=(\d+)$",
+    re.MULTILINE,
+)
+
+CLEAN_BODY = "# 手順\n\n## sandbox 環境での実行\n\n許可された範囲で実行する。\n"
+
+
+def run(root: pathlib.Path, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [BASH, str(SCRIPT), *args, str(root)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def counts(proc: subprocess.CompletedProcess) -> tuple[int, int, int]:
+    m = RESULT_RE.search(proc.stdout)
+    assert m, f"結果行が無い: stdout={proc.stdout!r} stderr={proc.stderr!r}"
+    return int(m.group(1)), int(m.group(2)), int(m.group(3))
+
+
+class CheckToolNeutralTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = pathlib.Path(self._tmp.name)
+        # 固有名の一覧を .claude/agents の name: から作ることも検査するためのダミー。
+        agent = self.root / ".claude" / "agents" / "x" / "dummy.md"
+        agent.parent.mkdir(parents=True)
+        agent.write_text("---\nname: dummy-agent\ndescription: d\n---\n本文\n")
+
+    def skill(self, name: str, body: str, ref: str | None = None) -> None:
+        d = self.root / "skills" / name
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "SKILL.md").write_text(f"---\nname: {name}\n---\n{body}")
+        if ref is not None:
+            (d / "references").mkdir(exist_ok=True)
+            (d / "references" / "r.md").write_text(ref)
+
+    def test_1_violations(self) -> None:
+        self.skill("a", CLEAN_BODY + "Agent ツール で委譲する\n")
+        self.skill("b", CLEAN_BODY + "dummy-agent に渡す\n", ref="subagent_type: x\n")
+        strict = run(self.root, "--strict")
+        self.assertEqual(strict.returncode, 1, strict.stdout)
+        v, m, a = counts(strict)
+        self.assertGreaterEqual(v, 3)
+        self.assertIn("skills/b/SKILL.md:", strict.stdout)
+        self.assertIn(": dummy-agent", strict.stdout)
+        warn = run(self.root)
+        self.assertEqual(warn.returncode, 0, warn.stdout)
+        self.assertGreaterEqual(counts(warn)[0], 1)
+
+    def test_2_allow_marker(self) -> None:
+        self.skill("a", CLEAN_BODY + f"例: AskUserQuestion {MARKER}\n")
+        proc = run(self.root, "--strict")
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        self.assertEqual(counts(proc), (0, 0, 1))
+
+    def exclude(self, content: str) -> None:
+        f = self.root / ".github" / "tool-neutral-exclude.txt"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(content, encoding="utf-8")
+
+    def test_3_no_exclusion_by_default(self) -> None:
+        # 除外ファイルが無ければ、どのスキル名でも検査する（名前だけで除外しない）。
+        self.skill("a", CLEAN_BODY)
+        self.skill("init-claude", "Agent ツール subagent_type\n")  # sandbox 節も無い
+        proc = run(self.root, "--strict")
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertEqual(counts(proc), (2, 1, 0))
+
+    def test_3b_exclude_file(self) -> None:
+        # 除外ファイルに完全一致で書いたスキルだけを外す。前方一致・コメント・空行・CRLF を確かめる。
+        self.skill("a", CLEAN_BODY)
+        self.skill("setup-x", "Agent ツール subagent_type\n")  # 除外される（sandbox 節も無い）
+        self.skill("setup-x-extra", "# 手順\n")  # 前方一致で除外されないこと
+        self.exclude("# ツール専用のセットアップ\n\nsetup-x\r\n")
+        proc = run(self.root, "--strict")
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertEqual(counts(proc), (0, 1, 0))
+        self.assertIn("skills/setup-x-extra/SKILL.md: missing sandbox section", proc.stdout)
+        self.assertNotIn("skills/setup-x/SKILL.md", proc.stdout)
+
+    def test_3c_exclude_file_unusable_fails_closed(self) -> None:
+        # 不正な行や読めない除外ファイルは、検査しない側へ倒さず exit 2 で止める。
+        self.skill("a", CLEAN_BODY)
+        self.exclude("bad name\n")
+        self.assertEqual(run(self.root, "--strict").returncode, 2)
+        f = self.root / ".github" / "tool-neutral-exclude.txt"
+        f.unlink()
+        f.mkdir()  # ディレクトリは通常のファイルではない
+        self.assertEqual(run(self.root, "--strict").returncode, 2)
+
+    def test_4_missing_sandbox(self) -> None:
+        self.skill("a", "# 手順\n\n本文のみ\n")
+        proc = run(self.root, "--strict")
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertEqual(counts(proc), (0, 1, 0))
+        self.assertIn("skills/a/SKILL.md: missing sandbox section", proc.stdout)
+
+    def test_5_usage_errors(self) -> None:
+        self.skill("a", CLEAN_BODY)
+        self.assertEqual(run(self.root, "--bogus").returncode, 2)
+        self.assertEqual(run(self.root / "no-such-dir").returncode, 2)
+
+    def test_6_claude_specific_phrases(self) -> None:
+        # 4 語を 1 行ずつ書くと 4 件。「Claude Code が／は」は固定文字列に一致しない。
+        lines = 'isolation: "worktree"\nBash ツール\nClaude が\nClaude は\n'
+        self.skill("a", CLEAN_BODY + lines)
+        proc = run(self.root, "--strict")
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertEqual(counts(proc), (4, 0, 0))
+        for term in ('isolation: "worktree"', "Bash ツール", "Claude が", "Claude は"):
+            self.assertIn(f": {term}\n", proc.stdout)
+
+        self.skill("a", CLEAN_BODY + "Claude Code が実行する\nClaude Code は読む\n")
+        ok = run(self.root, "--strict")
+        self.assertEqual(ok.returncode, 0, ok.stdout)
+        self.assertEqual(counts(ok), (0, 0, 0))
+
+    def test_6b_hermes_gemini_names(self) -> None:
+        # Hermes Agent・Gemini CLI の固有名は 1 行ずつ書くと 1 件ずつ検出される。
+        terms = (
+            "skill_manage", "skill_view", "skills_list", "delegate_task",
+            "${HERMES_SKILL_DIR}", "activate_skill", "ask_user",
+        )
+        self.skill("a", CLEAN_BODY + "".join(f"{t} を呼ぶ\n" for t in terms))
+        proc = run(self.root, "--strict")
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertEqual(counts(proc), (len(terms), 0, 0))
+        for term in terms:
+            self.assertIn(f": {term}\n", proc.stdout)
+
+    def test_6c_hermes_gemini_names_allow_marker(self) -> None:
+        self.skill("a", CLEAN_BODY + f"例: delegate_task {MARKER}\n例: activate_skill {MARKER}\n")
+        proc = run(self.root, "--strict")
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        self.assertEqual(counts(proc), (0, 0, 2))
+
+    def test_6d_hermes_gemini_names_in_references_and_unrelated_words(self) -> None:
+        # references/ でも検出する。近い語（skill / ask）は検出しない。
+        self.skill("a", CLEAN_BODY + "skill を読む。ask する。task_user と skill_viewer は別の語。\n", ref="ask_user\n")
+        proc = run(self.root, "--strict")
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertEqual(counts(proc), (1, 0, 0))
+        self.assertIn("skills/a/references/r.md:1: ask_user", proc.stdout)
+
+    # --- cwd 相対の同梱スクリプトパス---
+    def test_7_cwd_script_positive(self) -> None:
+        body = (
+            "skills/x/scripts/a.sh\n"
+            ".agents/skills/x/scripts/a.sh\n"
+            ".claude/skills/x/scripts/a.sh\n"
+        )
+        self.skill("a", CLEAN_BODY + body)
+        proc = run(self.root, "--strict")
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertEqual(counts(proc), (3, 0, 0))
+        self.assertIn(": cwd-relative script path\n", proc.stdout)
+
+    def test_7b_cwd_script_positions(self) -> None:
+        cases = {
+            "fence": '```bash\nbash "skills/x/scripts/a.sh"\n```\n',
+            "jp": "実行はskills/x/scripts/a.sh\n",
+            "dotslash": "bash ./.claude/skills/x/scripts/a.sh\n",
+            "once": "`.agents/skills/x/scripts/a.sh`\n",
+            "quoted_abs_then_rel": 'bash "/opt/a b/c" skills/x/scripts/a.sh\n',
+            "prose_abs_then_rel": '"/opt/tools または skills/x/scripts/a.sh を使う"\n',
+            "fence_backtick_subst_rel": '```bash\nr=`/bin/bash skills/x/scripts/a.sh`\n```\n',
+            "fence_dq_subst_rel": '```bash\nresult="$(bash skills/x/scripts/a.sh)"\n```\n',
+            "fence_semicolon": '```bash\n/abs/cmd;skills/x/scripts/a.sh\n```\n',
+            "fence_pipe": '```bash\ncat x|skills/x/scripts/a.sh\n```\n',
+            "fence_opt_rel": '```bash\ntool --file=skills/x/scripts/a.sh\n```\n',
+            "list_fence_rel": '- 手順:\n  ```bash\n  bash skills/x/scripts/a.sh\n  ```\n',
+            "quote_fence_rel": '> ```bash\n> bash skills/x/scripts/a.sh\n> ```\n',
+            "crlf": "bash skills/x/scripts/a.sh\r\n",
+        }
+        for name, text in cases.items():
+            with self.subTest(name):
+                self.skill("a", CLEAN_BODY + text)
+                proc = run(self.root, "--strict")
+                self.assertEqual(proc.returncode, 1, proc.stdout)
+                self.assertEqual(counts(proc), (1, 0, 0))
+
+    def test_7c_cwd_script_in_references(self) -> None:
+        self.skill("a", CLEAN_BODY, ref="bash skills/x/scripts/a.sh\n")
+        proc = run(self.root, "--strict")
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertEqual(counts(proc), (1, 0, 0))
+        self.assertIn("skills/a/references/r.md:1:", proc.stdout)
+
+    def test_7d_marker_does_not_exempt(self) -> None:
+        self.skill("a", CLEAN_BODY + f"skills/x/scripts/a.sh {MARKER}\n")
+        proc = run(self.root, "--strict")
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertEqual(counts(proc), (1, 0, 0))
+        self.skill("a", CLEAN_BODY + f"AskUserQuestion skills/x/scripts/a.sh {MARKER}\n")
+        self.assertEqual(counts(run(self.root, "--strict")), (1, 0, 1))
+
+    def test_7e_warn_mode(self) -> None:
+        self.skill("a", CLEAN_BODY + "skills/x/scripts/a.sh\n")
+        proc = run(self.root)
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        self.assertEqual(counts(proc), (1, 0, 0))
+
+    def test_7f_cwd_script_negative(self) -> None:
+        lines = [
+            '"${SKILL_DIR}/scripts/a.sh"',
+            "~/.agents/skills/x/scripts/a.sh",
+            "~/.claude/skills/x/scripts/a.sh",
+            "$HOME/.agents/skills/x/scripts/a.sh",
+            "/abs/.claude/skills/x/scripts/a.sh",
+            "agent-skills/x/scripts/a.sh",
+            "skills/x/references/a.md",
+            "scripts/a.sh",
+            "../skills/x/scripts/a.sh",
+        ]
+        for line in lines:
+            with self.subTest(line):
+                self.skill("a", CLEAN_BODY + line + "\n")
+                proc = run(self.root, "--strict")
+                self.assertEqual(proc.returncode, 0, proc.stdout)
+                self.assertEqual(counts(proc), (0, 0, 0))
+
+    def test_7f2_space_before_skills_is_violation(self) -> None:
+        # 行単位の照合で、空白の直後の skills/<名>/scripts/ は絶対パスの一部でも違反に数える
+        # （過検出を受け入れる。規約「cwd 相対の同梱スクリプトパス」）。
+        self.skill("a", CLEAN_BODY + '`bash "/opt/shared skills/x/scripts/a.sh"`\n')
+        proc = run(self.root, "--strict")
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertEqual(counts(proc), (1, 0, 0))
+
+    def test_7f3_nul_byte_file_is_rejected(self) -> None:
+        # NUL を含むファイルは数えずに exit 2 で止める（取り込んだ行と元のバイト列が食い違うため）。
+        # 禁止語と、NUL で割った許可マーカーが同じ行にある形も、allowed に数えず止まる。
+        bodies = [
+            "x\0y\nbash skills/x/scripts/a.sh\n",
+            f"AskUserQuestion {MARKER[:5]}\0{MARKER[5:]}\n",
+        ]
+        for body in bodies:
+            with self.subTest(repr(body)):
+                self.skill("a", CLEAN_BODY + body)
+                proc = run(self.root, "--strict")
+                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+                self.assertNotIn("TOOL_NEUTRAL_RESULT", proc.stdout)
+                self.assertEqual(run(self.root).returncode, 2)
+
+    def test_7g_excluded_skill_cwd_script(self) -> None:
+        self.skill("setup-x", ".claude/skills/x/scripts/a.sh\n")
+        self.exclude("setup-x\n")
+        proc = run(self.root, "--strict")
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        self.assertEqual(counts(proc), (0, 0, 0))
+
+    def test_clean_repo(self) -> None:
+        self.skill("a", CLEAN_BODY)
+        proc = run(self.root, "--strict")
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        self.assertEqual(counts(proc), (0, 0, 0))
+
+
+RULE = SCRIPT.parent.parent.parent / ".claude/rules/tool-neutral-skills.md"
+CANON_RE = re.compile(
+    r"<!-- script-dir-canonical:begin -->\n```bash\n(.*?)```\n<!-- script-dir-canonical:end -->",
+    re.DOTALL,
+)
+PLACEHOLDER = "'<このスキルの SKILL.md があるディレクトリの絶対パス>'"
+
+
+class SkillDirCanonicalFenceTest(unittest.TestCase):
+    """規約の正規形フェンスを実行し、受理と拒否を確かめる。"""
+
+    shell = BASH
+
+    @classmethod
+    def fence(cls) -> str:
+        found = CANON_RE.findall(RULE.read_text(encoding="utf-8"))
+        assert len(found) == 1, f"正規形の区間が 1 つでない: {len(found)}"
+        assert PLACEHOLDER in found[0]
+        return found[0]
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.tmp = pathlib.Path(self._tmp.name).resolve()
+        self.cwd = self.tmp / "cwd"
+        self.cwd.mkdir()
+        self.good = self.tmp / "base dir" / "sample-skill"
+        self.mk(self.good)
+        # 作業ディレクトリ側の囮（3 レイアウト）。実行されてはならない。
+        for lay in ("skills", ".agents/skills", ".claude/skills"):
+            d = self.cwd / lay / "sample-skill" / "scripts"
+            d.mkdir(parents=True)
+            decoy_sh = d / "example.sh"
+            decoy_sh.write_text('#!/bin/bash\necho decoy >> "$DECOY"\n')
+            os.chmod(decoy_sh, 0o755)
+            # SKILL.md を持つ有効な同名スキルとして置く（存在条件で作業ディレクトリ側を選ぶ回帰を検出する）
+            (d.parent / "SKILL.md").write_text("---\nname: sample-skill\n---\n")
+        self.sentinel = self.tmp / "sentinel"
+        self.decoy = self.tmp / "decoy"
+
+    def mk(self, d: pathlib.Path, skill_md: bool = True, script: bool = True) -> pathlib.Path:
+        (d / "scripts").mkdir(parents=True)
+        if skill_md:
+            (d / "SKILL.md").write_text("---\nname: other\n---\n")
+        if script:
+            (d / "scripts" / "example.sh").write_text('echo ran >> "$SENTINEL"\n')
+        return d
+
+    def run_fence(self, value: str) -> subprocess.CompletedProcess:
+        code = self.fence().replace(PLACEHOLDER, shlex.quote(value))
+        env = dict(os.environ, SENTINEL=str(self.sentinel), DECOY=str(self.decoy))
+        return subprocess.run([self.shell, "-c", code], cwd=self.cwd, env=env,
+                              capture_output=True, text=True, check=False)
+
+    def accept(self, value: str) -> None:
+        proc = self.run_fence(value)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertTrue(self.sentinel.exists())
+        self.assertFalse(self.decoy.exists())
+
+    def reject(self, value: str, msg: str) -> None:
+        proc = self.run_fence(value)
+        self.assertEqual(proc.returncode, 1, (value, proc.stdout, proc.stderr))
+        self.assertIn(msg, proc.stderr, value)
+        self.assertFalse(self.sentinel.exists(), value)
+        self.assertFalse(self.decoy.exists(), value)
+
+    def test_accept_space_path(self) -> None:
+        self.accept(str(self.good))
+
+    def test_accept_trailing_slash(self) -> None:
+        self.accept(str(self.good) + "/")
+
+    def test_accept_symlink_dir(self) -> None:
+        link = self.tmp / "links" / "ok" / "sample-skill"
+        link.parent.mkdir(parents=True)
+        link.symlink_to(self.good)
+        self.accept(str(link))
+
+    def test_accept_hidden_dir(self) -> None:
+        self.accept(str(self.mk(self.tmp / "home" / ".agents" / "skills" / "sample-skill")))
+
+    def test_accept_ignores_frontmatter_name(self) -> None:
+        # good の SKILL.md は name: other。frontmatter を解析しないことの固定。
+        self.accept(str(self.good))
+
+    def test_reject_placeholder_and_relative(self) -> None:
+        self.reject("<このスキルの SKILL.md があるディレクトリの絶対パス>", "絶対パスでない")
+        self.reject("sample-skill", "絶対パスでない")
+        self.reject("./sample-skill", "絶対パスでない")
+
+    def test_reject_angle_brackets(self) -> None:
+        self.reject("/x/<y>/sample-skill", "未置換")
+        self.reject("/x/<y/sample-skill", "未置換")
+        self.reject("/x/y>/sample-skill", "未置換")
+
+    def test_reject_dot_components(self) -> None:
+        g = str(self.good)
+        parent = str(self.good.parent)
+        self.reject(f"{parent}/../base dir/sample-skill", "成分")
+        self.reject(f"{g}/..", "成分")
+        self.reject(f"{parent}/./sample-skill", "成分")
+        self.reject(f"{g}/.", "成分")
+
+    def test_reject_newline(self) -> None:
+        self.mk(self.tmp / "a\nb" / "sample-skill")
+        self.reject(str(self.tmp / "a\nb" / "sample-skill"), "改行")
+
+    def test_reject_double_trailing_slash(self) -> None:
+        self.reject(str(self.good) + "//", "一致しない")
+
+    def test_reject_name_mismatch(self) -> None:
+        self.reject(str(self.mk(self.tmp / "x" / "other-skill")), "一致しない")
+        wrong = self.tmp / "links" / "wrong"
+        wrong.parent.mkdir(parents=True)
+        wrong.symlink_to(self.good)
+        self.reject(str(wrong), "一致しない")
+
+    def test_reject_missing_skill_md(self) -> None:
+        d = self.mk(self.tmp / "n1" / "sample-skill", skill_md=False)
+        self.reject(str(d), "SKILL.md が無い")
+
+    def test_reject_missing_script(self) -> None:
+        d = self.mk(self.tmp / "n2" / "sample-skill", script=False)
+        self.reject(str(d), "example.sh が無い")
+
+
+@unittest.skipUnless(shutil.which("zsh"), "zsh が無い")
+class SkillDirCanonicalFenceZshTest(SkillDirCanonicalFenceTest):
+    shell = "zsh"
+
+
+if __name__ == "__main__":
+    unittest.main()

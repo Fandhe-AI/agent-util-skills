@@ -1,0 +1,4 @@
+# tool-neutral-skills.md の静的検査（check-tool-neutral.sh）から外すスキル名。
+# 1 行 1 スキル名・完全一致。空行と # で始まる行は無視する。
+# 既定は空（全スキルを検査する）。外してよいのはツール専用のセットアップスキルなどに限り、
+# 追加するときは .claude/rules/tool-neutral-skills.md「適用範囲と例外」にも理由を書く。
