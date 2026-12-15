@@ -12,7 +12,7 @@
   runner_type / repo / plan_included_minutes。jobs_meta の estimate 行（fetch_jobs.py --estimate が付ける）は
   推定の有無を示し、estimate_budget_runs / estimate_zero_groups / estimate_zero_runs 行（10 進の整数文字列）が
   あれば予算と打ち切り数を推定の注記に出す（method 等の文字列は読まない）。billing_meta の assume_current_visibility 行（値 "true" のときだけ
-  build_dashboard.py が付ける）は quotaApprox が含有枠の消費を概算と表示する根拠になる。詳細は references/data-sources.md と
+  build_dashboard.py が付ける）は quotaApprox が含有枠の消費を概算と表示する根拠になる。詳細は references/data-sources/conversion.md・page-values.md と
   tests/dashboard-template.test.mjs（集計関数の回帰テスト）を参照。
 -->
 <style>
@@ -511,7 +511,7 @@ window.UsageAgg = (function () {
   // 含有枠の消費（quota_minutes）を下限ではなく概算と表示するか。summarize.py の is_classified と同じ規則で、
   // 選択期間ではなく文書全体で判定する。billing 文書（withMeta の戻り値）が assume_current_visibility を
   // 記録している、または included / public_free の分数か quota が 1 行でも正なら、現在の公開範囲と
-  // 定価 ÷ Linux 単価の換算に依存する値で上振れもあり得るため概算（references/data-sources.md「含有枠の消費の確度」）。
+  // 定価 ÷ Linux 単価の換算に依存する値で上振れもあり得るため概算（references/data-sources/conversion.md「含有枠の消費の確度」）。
   // 下限と言えるのは quota が構造上 0 の既定モードだけ。
   function quotaApprox(billingDoc, factRows) {
     if (billingDoc !== null && typeof billingDoc === 'object' && billingDoc.assume_current_visibility === true) return true;
