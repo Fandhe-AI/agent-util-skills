@@ -79,6 +79,7 @@ skills-lock.json                      -- vendored スキルの source・skillPat
     out-of-scope-tracking.md          -- スコープ外事項の追跡規約（承認前の自動 Issue 化禁止）
     ruleset-policy.md                 -- ブランチ ruleset 方針（strict=false・integration_id 束縛・一括更新後の検証）
     github-actions.md                 -- GitHub Actions のキャッシュ方針（保存は main だけ・ルートの lockfile だけをハッシュ）
+    context-budget.md                 -- context 予算規約（サイズ上限）
   workflows/
     implement-issue-tree.js           -- symlink: ../skills/implement-issue-tree/scripts/implement-issue-tree.js
   skills/                             -- skills/ と .agents/skills/ へのシンボリックリンク集約
@@ -101,6 +102,7 @@ docs/
   README.md                           -- docs/ の索引
   skill-network-requirements.md       -- 各スキルのネットワーク・sandbox 実行要件
   repo-structure-details.md           -- Repository Structure の詳細（スクリプト・テストの契約・vendored 一覧）
+  context-budget.md                   -- context 予算の根拠と現状
 AGENTS.md                             -- ai-review が参照するレビュー観点集
 ```
 
@@ -161,9 +163,10 @@ main の役割は **対話・計画・委譲・報告** に徹する。token を
 | `verification.md` | skill 修正・レビュー作業全般 | 完了ゲート（証拠なき完了宣言の禁止・5段階検証） |
 | `debugging.md` | skill 修正作業 / sub-investigator | 根本原因デバッグ（修正前の原因調査・3回失敗でエスカレーション） |
 | `out-of-scope-tracking.md` | 実装系 Agent / implement-issue-tree | スコープ外事項の追跡（承認前に自動 Issue 化しない） |
-| `ruleset-policy.md` | setup-repo-guards / implement-issue-tree / ruleset を変更する全作業 | ブランチ ruleset 方針（`strict_required_status_checks_policy` は必ず false・required check の `integration_id` 束縛・一括更新後の 3 軸 + classic BP 検証） |
+| `ruleset-policy.md` | setup-repo-guards / implement-issue-tree / ruleset を変更する全作業 | ブランチ ruleset 方針（strict は必ず false・required check の `integration_id` 束縛・一括更新後の 3 軸 + classic BP 検証） |
 | `tool-neutral-skills.md` | skill-author / skill-reviewer / `skills/` を編集する全作業 | 6 ツール中立の書き方（委譲・確認と承認・引数・sandbox 節・同梱スクリプトは `SKILL_DIR` から実行）。`check-tool-neutral.sh --strict` による静的検査 |
 | `github-actions.md` | `.github/workflows/` を変更する作業 / `skills/` の lockfile を変更する作業 | GitHub Actions のキャッシュ方針（保存は main への push だけ・ルートの lockfile だけをハッシュ） |
+| `context-budget.md` | `skills/`・`.claude/`・CLAUDE.md を編集する全作業 | context 予算（SKILL.md・references 各 30 KB、CLAUDE.md 20 KB、paths 無し rules 合計 30 KB、agents 5 KB 目安） |
 
 ## Current Skills
 
