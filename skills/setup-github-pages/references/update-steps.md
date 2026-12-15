@@ -1,10 +1,10 @@
-<!-- source: skills/setup-github-pages/SKILL.md の更新フロー Step U0・U1・U5（SKILL.md から逐語で移した詳細） -->
+<!-- source: skills/setup-github-pages/SKILL.md の更新フロー Step U0・U1・U2・U3・U5（SKILL.md から逐語で移した詳細） -->
 <!-- 最終確認日: 2026-12-16 -->
 <!-- 取得状況: ✅ SKILL.md の記述を変更せずに移した（相対リンクだけ references/ 内の書き方へ直した。挙動の正は scripts/ と tests/） -->
 
-# 更新フローのコマンド（Step U0・U1・U5）
+# 更新フローのコマンドと本文（Step U0・U1・U2・U3・U5）
 
-SKILL.md の「更新フロー（mode=update）」から移したコマンドのフェンス。手順の骨格・止める条件・承認境界は SKILL.md が正で、ここは各 Step のコマンドを実行するときに開く。`SKILL_DIR` は SKILL.md と同じ意味（SKILL.md があるディレクトリの絶対パス）で、読み込んだ SKILL.md の場所から求める。
+SKILL.md の「更新フロー（mode=update）」から移したコマンドのフェンスと、U2・U3 の本文。手順の骨格・止める条件・承認境界は SKILL.md が正で、ここは各 Step のコマンドを実行するときに開く。`SKILL_DIR` は SKILL.md と同じ意味（SKILL.md があるディレクトリの絶対パス）で、読み込んだ SKILL.md の場所から求める。
 
 ## Step U0 のコマンド
 
@@ -55,6 +55,18 @@ exit 3 の差分確認（読み取りのみ。競合した履歴の確認コマ�
 python3 -I -B "${SKILL_DIR}/scripts/scaffold.py" --target . --branch "<既定ブランチ>" --show-diff
 ```
 
+## Step U2 の本文
+
+SKILL.md の Step U2 から移した本文（SKILL.md は短くした版を載せている）。
+
+取り消しの前に、`restore --dry-run` の結果（戻す・消す・`ASK` の予定）と `git status --short` を利用者へ示して了承を取る。`bash "${SKILL_DIR}/scripts/update-snapshot.sh" restore "${SNAP}"` は、U1 の書き込み直後の記録（`${SNAP}`）と一致するファイルだけを戻す。一致しない・判定不能のものは触らず `ASK`（終了コード 4）として出し、**`ASK` が残っている間は `git switch`・`git branch -D` へ進まない**。`${SNAP}` が無い・HEAD が動いた等は何も戻さず `ASK-ALL`（終了コード 3）で止まり、すべて利用者に確認する。`git clean` や `git restore -- .` は使わない。手順の詳細は [`update-recovery.md`](update-recovery.md)「復旧の手順」に従う。
+
+## Step U3 の本文
+
+SKILL.md の Step U3 から移した本文（SKILL.md は短くした版を載せている）。
+
+Step U1 の JSON をもとに、`FF_REV` の旧 → 新（`ff_rev`）・更新したファイル（`updated`）・保持（`kept`）・欠落（`missing`）・競合と解決（`conflicts`）・削除候補（`deprecated`）・`[site]` 移行案の状態（`site_migration`）・警告（`warnings`）・ローカルビルドの結果（Step U2 の終了コードと `verify ok`）を報告する。報告項目の全一覧と、`pages.yml` の build ジョブ名の変更の案内（旧名を required status check に登録しているリポジトリでは、更新 PR が「Expected」のまま待ち続ける。ruleset と classic branch protection の両方を確認して名前の更新を案内する。スキルは ruleset・branch protection を変更しない）は [`update-flow.md`](update-flow.md) の「Step U3 の報告項目」に従う。
+
 ## Step U5 のコマンド
 
 Pages 設定の確認のみ（POST / PUT をしない。SKILL.md の Step U5 に従う）。
@@ -65,15 +77,3 @@ source "${SKILL_DIR}/scripts/check_repo.sh"
 check_repo "${REPO}" || { echo "不正なリポジトリ指定: ${REPO}"; exit 1; }
 gh api "repos/${REPO}/pages" --jq '.build_type'    # workflow であること
 ```
-
-## Step U3 の本文
-
-SKILL.md の Step U3 から移した本文（SKILL.md は短くした版を載せている）。
-
-Step U1 の JSON をもとに、`FF_REV` の旧 → 新（`ff_rev`）・更新したファイル（`updated`）・保持（`kept`）・欠落（`missing`）・競合と解決（`conflicts`）・削除候補（`deprecated`）・`[site]` 移行案の状態（`site_migration`）・警告（`warnings`）・ローカルビルドの結果（Step U2 の終了コードと `verify ok`）を報告する。報告項目の全一覧と、`pages.yml` の build ジョブ名の変更の案内（旧名を required status check に登録しているリポジトリでは、更新 PR が「Expected」のまま待ち続ける。ruleset と classic branch protection の両方を確認して名前の更新を案内する。スキルは ruleset・branch protection を変更しない）は [`update-flow.md`](update-flow.md) の「Step U3 の報告項目」に従う。
-
-## Step U2 の本文
-
-SKILL.md の Step U2 から移した本文（SKILL.md は短くした版を載せている）。
-
-取り消しの前に、`restore --dry-run` の結果（戻す・消す・`ASK` の予定）と `git status --short` を利用者へ示して了承を取る。`bash "${SKILL_DIR}/scripts/update-snapshot.sh" restore "${SNAP}"` は、U1 の書き込み直後の記録（`${SNAP}`）と一致するファイルだけを戻す。一致しない・判定不能のものは触らず `ASK`（終了コード 4）として出し、**`ASK` が残っている間は `git switch`・`git branch -D` へ進まない**。`${SNAP}` が無い・HEAD が動いた等は何も戻さず `ASK-ALL`（終了コード 3）で止まり、すべて利用者に確認する。`git clean` や `git restore -- .` は使わない。手順の詳細は [`update-recovery.md`](update-recovery.md)「復旧の手順」に従う。

@@ -52,12 +52,12 @@ python3 -m http.server --directory "${PREVIEW}" --bind 127.0.0.1 8000
 
 SKILL.md の「ローカルビルド（新規・更新共通）」から移した段落。上の「build-local.sh の工程」「THIRD-PARTY-LICENSES の扱い」の要約版にあたる。
 
-`build-local.sh` は CI と同じ入口で、`FF_REV` の検証 → `THIRD-PARTY-LICENSES` の生成（`--write-third-party`）→ `check_site.py` → 匿名 `cargo install --git`（`--rev "${FF_REV}" --locked`）→ `_site/` へ生成 → 帰属表記の確認（`verify_attribution`）を順に行う。失敗した工程は stderr の `==> ` 行で分かる。`--clean` は既定の出力先 `_site/` を空にしてから生成する（非空のまま `--clean` なしで実行するとエラーで止まる）。工程ごとの詳細は [`local-build.md`](local-build.md) を参照する。
+`build-local.sh` は CI と同じ入口で、`FF_REV` の検証 → `THIRD-PARTY-LICENSES` の生成（`--write-third-party`）→ `check_site.py` → 匿名 `cargo install --git`（`--rev "${FF_REV}" --locked`）→ `_site/` へ生成 → 帰属表記の確認（`verify_attribution`）を順に行う。失敗した工程は stderr の `==> ` 行で分かる。`--clean` は既定の出力先 `_site/` を空にしてから生成する（非空のまま `--clean` なしで実行するとエラーで止まる）。工程ごとの詳細はこのファイルの上の「build-local.sh の工程」を参照する。
 
-`THIRD-PARTY-LICENSES` はリポジトリへコミットする（生成サイトに上流 SSG の出力が含まれるため、MIT の著作権表示とライセンス文の同梱が必要。フッターの帰属表記とライセンスリンクは上流の出力のまま保持される）。法的助言ではなく、判断が必要な場合は法務に確認する。詳細は [`local-build.md`](local-build.md) の「THIRD-PARTY-LICENSES の扱い」。
+`THIRD-PARTY-LICENSES` はリポジトリへコミットする（生成サイトに上流 SSG の出力が含まれるため、MIT の著作権表示とライセンス文の同梱が必要。フッターの帰属表記とライセンスリンクは上流の出力のまま保持される）。法的助言ではなく、判断が必要な場合は法務に確認する。詳細はこのファイルの上の「THIRD-PARTY-LICENSES の扱い」。
 
 ## SKILL.md の冒頭の「仕組み」の元の段落
 
 SKILL.md の冒頭から移した段落（SKILL.md は短くした版を載せている）。
 
-仕組み: 生成器は fandhe-frontend の Rust 製 SSG（`FF_REV` 固定の匿名 `cargo install --git`・`--locked`・`--no-page-sections`）、ブランドは `site/nav.toml` の `[site]`（生成後の置換はしない。各キーの許容値は[上流ガイド](https://github.com/Fandhe-AI/fandhe-frontend/blob/b3e31ef663a98b6080feb98c84ade238d1074a08/docs/guides/docs-site-external-repos.md)が正）、デプロイは `Fandhe-AI/actions` の共通 reusable workflow（`pages-deploy.yml@latest`）。詳細は [`local-build.md`](local-build.md) の「仕組みの詳細」。
+仕組み: 生成器は fandhe-frontend の Rust 製 SSG（`FF_REV` 固定の匿名 `cargo install --git`・`--locked`・`--no-page-sections`）、ブランドは `site/nav.toml` の `[site]`（生成後の置換はしない。各キーの許容値は[上流ガイド](https://github.com/Fandhe-AI/fandhe-frontend/blob/b3e31ef663a98b6080feb98c84ade238d1074a08/docs/guides/docs-site-external-repos.md)が正）、デプロイは `Fandhe-AI/actions` の共通 reusable workflow（`pages-deploy.yml@latest`）。詳細はこのファイルの上の「仕組みの詳細（生成器・ブランド設定・デプロイ）」。

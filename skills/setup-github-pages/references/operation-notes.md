@@ -51,7 +51,7 @@ SKILL.md の「注意事項」のうち、次の項目を移した（SKILL.md �
 - **書き込み先の限定**: `build-local.sh`・`scaffold.py` が書く・消す先は、対象リポジトリの実体パス配下で、末端が symlink でないものに限る（`tools/docs-site-gen/target/`・`THIRD-PARTY-LICENSES`・既定の `_site/`）。`.git` の判定は大文字小文字を区別しない。違反したら何も書かず中止する。`--out` のみ対象リポジトリ外を許すが、末端が symlink なら拒否する。ライセンスの取得先は固定 URL（可変部分は検証済みの `FF_REV` のみ）
 - **信頼できないリポジトリ**: ローカルビルドは対象リポジトリ内のコードを実行する。「ローカルビルド（新規・更新共通）」節のとおり、信頼できない内容では実行せず CI か隔離環境で確認する。競合の確認に外部の `diff` を使わない
 - **供給網**: 上流は `FF_REV` の 40 桁 commit SHA で固定し、`cargo install` は `--rev` と `--locked` で固定する（`build-local.sh` が source 付き依存を検査して停止する）。サードパーティ action は commit SHA 固定。`FF_REV` の更新手順は [`maintenance.md`](maintenance.md)
-- **その他**: 更新はスキル所有ファイルに限り、マニフェストは手で編集しない。上流 fandhe-frontend 自身は適用対象外。改行コードの変換（`core.autocrlf` 等）で未編集でも競合になり得るときは、`--show-diff` で改行だけの差と確かめてから `--update` を使う。次の項目は [`operation-notes.md`](operation-notes.md) を開く: 読み込みの上限、既存の Rust workspace の `exclude`、`redirects.toml`、`lang` と UI 文言、localStorage のキー、トップページの制約、`actions/cache`、テストの実行方法、`.gitignore` の追記（Step N1 の補足）、ブランド名に上流名を含める場合
+- **その他**: 更新はスキル所有ファイルに限り、マニフェストは手で編集しない。上流 fandhe-frontend 自身は適用対象外。改行コードの変換（`core.autocrlf` 等）で未編集でも競合になり得るときは、`--show-diff` で改行だけの差と確かめてから `--update` を使う。次の項目はこのファイルの上の各節（「Step N1 の補足（.gitignore）」「確認事項・注意事項の詳細」ほか）を見る: 読み込みの上限、既存の Rust workspace の `exclude`、`redirects.toml`、`lang` と UI 文言、localStorage のキー、トップページの制約、`actions/cache`、テストの実行方法、`.gitignore` の追記（Step N1 の補足）、ブランド名に上流名を含める場合
 
 ## 使い方の例（SKILL.md から移した項目）
 
