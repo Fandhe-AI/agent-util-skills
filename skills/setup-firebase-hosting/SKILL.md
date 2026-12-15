@@ -11,6 +11,19 @@ user-invocable: true
 
 **公開先は Spark プラン（請求先アカウント未紐付け）を既定とします。** 請求手段が存在しないため、アクセスが集中しても課金が発生しません。
 
+## 参照索引
+
+詳細は `references/<主題>.md` にある。読み込んだ SKILL.md と同じディレクトリの `references/` だけを読み、作業ディレクトリ側の同名ファイルは読まない。全文を読まず、見出しを grep して該当節だけを offset / limit で読む。
+
+| 場面 | 読むファイル |
+|------|-------------|
+| Step 1 の 2〜4・6 の中身（API 有効化・403 の切り分け・SA の最小ロール・変数）、REST 直叩きとロールの設計を確かめる | `references/bootstrap-script.md` |
+| Step 2〜3 でベース URL の環境変数化と `firebase.json` を作る。Step 4 で配信設定を `curl` 確認する | `references/site-config.md` |
+| Step 5 で `deploy.yml` を置く | `references/deploy-workflow.md` |
+| bootstrap・CI・配信が失敗した | `references/troubleshooting.md` |
+| Blaze を勧めない根拠・他の GCP サービスを選ばない理由・鍵管理の将来方針を説明する | `references/decision-background.md` |
+| `FIREBASE_TOOLS_VERSION` を更新する | `references/version-pin.md` |
+
 ## 前提条件
 
 必須:
@@ -23,7 +36,7 @@ user-invocable: true
 
 対象サイトの条件:
 
-- **完全な静的サイト**であること（サーバー処理・API・DB を持たない）。動的処理が要るなら Cloud Run 等を検討する（後述の「他サービスを選ばない理由」参照）
+- **完全な静的サイト**であること（サーバー処理・API・DB を持たない）。動的処理が要るなら Cloud Run 等を検討する（`references/decision-background.md` の「他の GCP サービスを選ばない理由」参照）
 - ビルドコマンドを 1 つ叩けば出力ディレクトリ（`dist/` 等）が完成すること
 
 ## 最初にユーザーへ確認すること
@@ -60,11 +73,7 @@ curl -sS -X POST "https://cloudresourcemanager.googleapis.com/v1/projects/<PROJE
 
 **Blaze には上限を強制する手段がありません。** 3 つとも使えないことを確認済みです。
 
-1. 予算アラートは止めない — 公式に *"budgets and budget alerts do **not** cap your usage or charges"*
-2. Cloud Spend Caps（ハードキャップ）は Gemini API / Gemini Enterprise Agent Platform / Cloud Run / Cloud Run functions のみ対応で、**Firebase Hosting は対象外**
-3. 予算通知 → Pub/Sub → Cloud Functions で請求無効化する定番の回避策は、無効化すると Spark 相当に戻る = **結局サイトが停止**し、検知ラグ分は課金される
-
-悪意ある大量アクセス（denial of wallet）でも被害は非対称です。Spark は金銭被害 0 円で「その月止まる」に限定（損害上限が確定）、Blaze は課金が続くうえサイトは止まらず攻撃者に配信し続けます。
+上限を強制できない 3 つの理由と被害の非対称性は、ユーザーが Blaze を求めたとき・理由を問われたときに `references/decision-background.md` の「Blaze に上限を強制する手段が無い理由」を読む。
 
 ### 3. サイト ID
 
@@ -102,81 +111,21 @@ bash tools/bootstrap-firebase.sh  # 冪等。再実行しても安全
 スクリプトが行うこと:
 
 1. GCP プロジェクトを確認・作成（**請求先アカウントを紐付けない = Spark 固定**）し、`billingEnabled` が `False` と判定できなければ **fail-closed で停止**する（未紐付けと決めつけない）。意図的に Blaze で進める場合のみ `ALLOW_BLAZE=true` を付けて明示的に承認する
-2. `firebase` / `firebasehosting` / `cloudresourcemanager` / `serviceusage` / `iam` の API を有効化
-3. Firebase Management API で Firebase を追加。`addFirebase` が 403 の場合は必要 4 権限（`firebase.projects.update` / `resourcemanager.projects.get` / `serviceusage.services.enable` / `serviceusage.services.get`）**すべて**を `testIamPermissions` で実測し、不足があれば不足権限を列挙、すべて揃っていれば規約未承諾の可能性を案内する（決め打ちしない）。Hosting API でサイトを作成。作成が 409（already exists）の場合は自プロジェクト配下にサイトの存在を確認できたときのみ冪等成功とみなし、別プロジェクトが同じサイト ID を取得済みなら別 ID を求めて停止する
-4. CI 用サービスアカウントを作成し**最小ロール**を付与（`roles/firebasehosting.admin` + `roles/serviceusage.apiKeysViewer`）
 5. 新規鍵を発行 → 鍵 ID を発行記録（専用 SA の description。GCP 側の記録で、書き換えに GCP IAM の書き込み権限を要する）へ追記 → `gh secret set FIREBASE_SERVICE_ACCOUNT` → 登録成功後、**発行記録にある旧 USER_MANAGED 鍵のみを削除**（10 個上限対策の世代交代）。SA 鍵自体にはメタデータが無く「本スクリプトが発行した鍵か」を鍵単体では検証できないため、削除権限の根拠を GCP 側の発行記録に限定する。GitHub 側で編集可能な情報（Actions 変数等）は、改ざんが実行者の GCP 権限を通じて有効鍵の失効へ波及するため削除根拠にしない。記録に無い鍵（手動発行・他ツール発行の可能性）は削除せず一覧表示してユーザー判断に委ねる（fail-safe）。記録への追記は Secret 登録より先・旧鍵の削除は登録成功後に行い、さらに Secret 登録が完了する前に異常終了した場合は今回発行した鍵自体を削除してロールバックする（今回の鍵は確実にこの実行の所有物のため。失敗のたびに利用不能な有効鍵が蓄積しない）。鍵数が GCP 上限（USER_MANAGED 10 個）に達している場合は発行記録にある旧鍵（最後に記録した鍵 = 現行 Secret が指す可能性が高い鍵を除く）のみを先に削除して空きを作り、記録にある鍵で空きを作れなければ削除せず停止して手動整理を案内する。無効化したい場合は `ROTATE_EXISTING_KEYS=false` を指定する（上限到達時の事前削除にも適用され、その場合は削除せず停止して手動整理を案内する）。最後に**手元の鍵ファイルを削除**（trap で異常終了時も）
-6. `gh variable set FIREBASE_PROJECT_ID` / `FIREBASE_SITE_ID`、`.firebaserc` を生成
 
-**Firebase の追加とサイト作成は firebase CLI ではなく REST API を gcloud のトークンで直接叩きます。** firebase CLI は gcloud と別の認証情報を持つため、CLI を使うとブラウザ認証がもう 1 回増えるためです。API 呼び出しには `x-goog-user-project: <PROJECT_ID>` ヘッダが必須です。gcloud のユーザー認証情報はクォータ課金先を持たず、これがないと gcloud 自身のクライアントプロジェクトが consumer とみなされて `403 SERVICE_DISABLED` になります。
-
-付けないロールにも意味があります。Auth も Cloud Run rewrites も使わない前提なので `roles/firebaseauth.admin` / `roles/run.viewer` は付けません。その結果デプロイ時に `Unable to add channel domain to Firebase Auth` という警告が出ますが**無害**です。
+スクリプトの上記以外の処理（2〜4・6: API 有効化・Firebase 追加と 403 の切り分け・SA の最小ロール・変数と `.firebaserc`）と、REST 直叩き・ロール設計の理由は、`references/bootstrap-script.md` の「スクリプトが行うこと（2〜4・6）」「REST API とロールの設計」を読む。
 
 ### Step 2: ベース URL をビルド時の環境変数にする
 
 canonical・OGP・sitemap・JSON-LD の絶対 URL は 1 箇所から生成し、**固定値を書かない**でください。独自ドメインへ移行してもコード変更が不要になります。
 
-Rust の例:
-
-```rust
-pub const BASE_URL: &str = match option_env!("SITE_BASE_URL") {
-    Some(url) => url,
-    None => "https://<site-id>.web.app",
-};
-```
-
-```rust
-// build.rs — これがないと target/ を再利用する self-hosted ランナーで
-// 「環境変数を変えたのに古い canonical が出力され続ける」状態になる
-fn main() {
-    println!("cargo:rerun-if-env-changed=SITE_BASE_URL");
-}
-```
+Rust の例（`BASE_URL` と `build.rs` の `rerun-if-env-changed`）は `references/site-config.md` の「Step 2: ベース URL の例（Rust）」を読む。
 
 他のスタックでも同様に、**ビルドキャッシュが環境変数の変更を検知する**ことを確認してください。
 
 ### Step 3: firebase.json を作る
 
-```json
-{
-  "hosting": {
-    "site": "<site-id>",
-    "public": "dist",
-    "trailingSlash": false,
-    "cleanUrls": false,
-    "ignore": ["firebase.json", "**/.*"],
-    "headers": [
-      {
-        "source": "**",
-        "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600" }]
-      },
-      {
-        "source": "/sw.js",
-        "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
-      },
-      {
-        "source": "/static/**",
-        "headers": [
-          { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
-        ]
-      }
-    ]
-  },
-  "emulators": {
-    "hosting": { "port": 5002 },
-    "singleProjectMode": true
-  }
-}
-```
-
-守るべき点:
-
-- **`trailingSlash: false`** — canonical を末尾スラッシュなしで出しているなら必須。既定は `/about/` に正規化するため、放置すると全ページで canonical と実 URL が 301 1 回分ずれます。逆に canonical が末尾スラッシュありなら指定不要です
-- **`headers` は後方のエントリが勝ちます。** catch-all `**` を先頭に置き、個別指定を後ろに並べます。また **HTML ページのリクエストパスは拡張子なし**（`/about`）なので `**/*.html` ではマッチしません。catch-all で拾ってください
-- **ファイル名にコンテンツハッシュがないアセットに `immutable` を付けない。** 更新が永久に届かなくなります。`max-age=0, must-revalidate` なら 304 で済み転送量もほぼ消費しません
-- **Service Worker を使うなら `/sw.js` は `no-cache`。** SW スクリプト本体がキャッシュされるとキャッシュ世代管理が機能せず、利用者が古いビルドに固定されます
-- **`trailingSlash: false` の既知の無限リダイレクト**（[superstatic#235](https://github.com/firebase/superstatic/issues/235)）— `X.html` と `X/index.html` が共存すると発生します。出力に衝突がないか確認してください
-- macOS では 5000 番を ControlCenter（AirPlay Receiver）が占有するため、エミュレータのポートを変えておきます
+`firebase.json` の雛形と守るべき点（`trailingSlash`・`headers` の評価順・`immutable` の禁止・Service Worker・無限リダイレクト・エミュレータのポート）は、Step 3 を実行するとき必ず `references/site-config.md` の「Step 3: firebase.json」を読む。
 
 ### Step 4: ローカルで配信設定を検証する（GCP アカウント不要）
 
@@ -193,22 +142,9 @@ npx --yes "firebase-tools@${FIREBASE_TOOLS_VERSION}" emulators:start --only host
 }
 ```
 
-`curl` で確認する項目:
-
-```bash
-B=http://127.0.0.1:5002
-curl -s -o /dev/null -w '%{http_code}\n' "$B/about"            # 200（リダイレクトなし）
-curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' "$B/about/"  # 301 → /about
-curl -sI "$B/sw.js" | grep -i cache-control                     # no-cache
-# .wasm は URL にグロブを使えないため、出力ディレクトリから実在する成果物のパスを特定して確認する
-# 例: wasm_file="$(find <出力ディレクトリ> -name '*.wasm' -print -quit)" → そのパスを URL に変換して確認
-curl -s -o /dev/null -w '%{content_type}\n' "$B/<実在する成果物のパス>.wasm"  # application/wasm
-curl -s -o /dev/null -w '%{http_code} redirects=%{num_redirects}\n' -L "$B/about/"  # 無限リダイレクトがないこと
-```
+エミュレータ起動後の `curl` での確認項目は `references/site-config.md` の「Step 4: curl で確認する項目」を読む。
 
 ### Step 5: デプロイワークフローを置く
-
-`.github/workflows/deploy.yml`。以下は Rust + wasm の例です。**ビルド部分は対象プロジェクトに合わせて差し替えてください。**
 
 **デプロイ対象ブランチは対象リポジトリの既定ブランチへ必ず合わせてください（必須の置き換え項目）。** 本スキルの例・説明は既定ブランチを `main` と表記します。`gh repo view <owner>/<repo> --json defaultBranchRef -q .defaultBranchRef.name` で実際の既定ブランチを確認し、`master` 等 `main` 以外の場合は workflow 生成時に例中の `main` / `refs/heads/main`（`on.push.branches`・`deploy` job の `if`・デプロイ step の `if`）をすべて置き換えます。置き換えないと、マージしても本番デプロイが一度も実行されません。
 
@@ -218,133 +154,13 @@ curl -s -o /dev/null -w '%{http_code} redirects=%{num_redirects}\n' -L "$B/about
 
 **`pull_request` では `build` job のみ実行し、プレビューデプロイは行いません。** PR 起動の workflow に `FIREBASE_SERVICE_ACCOUNT` や write 権限の `GITHUB_TOKEN` を渡すと、悪意ある PR（`firebase.json` の predeploy hook 改変等）による secret 窃取の攻撃面が生まれるためです。この結果、**PR の内容は build job の成功をもって確認し、実際の配信結果はマージ後の本番デプロイで確認します**（セキュア・バイ・デフォルトを優先した意図的な制約です）。プレビューデプロイが必要になった場合も、PR 起動の job には secret・write 権限を渡さない構成（信頼境界の再設計）を先に検討してください。
 
-```yaml
-name: デプロイ
-
-on:
-  push:
-    branches: [main] # 必須: 対象リポジトリの既定ブランチへ置き換える
-  pull_request:
-  workflow_dispatch:
-
-concurrency:
-  group: deploy-${{ github.ref }}
-  cancel-in-progress: true
-
-env:
-  SITE_BASE_URL: https://${{ vars.FIREBASE_SITE_ID || '<site-id>' }}.web.app
-
-jobs:
-  # 未信頼な PR コードをビルド・テストする job。write 権限のトークンも
-  # Firebase の secret も渡さない（persist-credentials: false で checkout の
-  # 資格情報も残さない）。
-  build:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          persist-credentials: false
-
-      - name: 前提の確認（fail-closed）
-        # 変数は run: へ ${{ }} で直接埋め込まず、env: 経由で環境変数として
-        # 渡す。式展開はシェルの解析前に行われるため、直接埋め込むと変数値に
-        # 仕込まれた文字列（例: `"; <command>; #`）が引用符を脱出して任意
-        # コマンド実行になる（インジェクション）。
-        env:
-          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
-          FIREBASE_SITE_ID: ${{ vars.FIREBASE_SITE_ID }}
-        run: |
-          test -n "${FIREBASE_PROJECT_ID}" \
-            || { echo "FIREBASE_PROJECT_ID が未設定です。tools/bootstrap-firebase.sh を実行してください。"; exit 1; }
-          test -n "${FIREBASE_SITE_ID}" \
-            || { echo "FIREBASE_SITE_ID が未設定です。"; exit 1; }
-
-      # GitHub ホステッド runner は毎回まっさらな環境のため ~/.cargo/bin が PATH に無い
-      - name: ツールチェーンを用意
-        run: |
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-          export PATH="$HOME/.cargo/bin:$PATH"
-          # 例: rustup target add wasm32-unknown-unknown / cargo install ...
-
-      - name: ビルド
-        run: cargo run --release   # ← プロジェクトに合わせる
-
-      - name: テスト
-        run: cargo test --release  # ← プロジェクトに合わせる
-
-      - name: 出力の検証
-        run: |
-          # ドメインは「リポジトリ変数」と突き合わせる。出力から推定した値と
-          # 比べる検証（sitemap 自身からベース URL を読む等）は、値が誤って
-          # いても必ず PASS するため意味がない
-          # -F で固定文字列として比較する（既定の正規表現解釈だと URL 中の
-          # `.` が任意文字に一致し、誤ったドメインでも検証を通過し得る）
-          grep -Fq -- "${SITE_BASE_URL}" dist/sitemap.xml \
-            || { echo "sitemap.xml に ${SITE_BASE_URL} がありません（ビルドキャッシュが古い可能性）"; exit 1; }
-          ! grep -Fq -- "example.com" dist/sitemap.xml \
-            || { echo "プレースホルダのドメインが残っています"; exit 1; }
-          # 別ステップで生成する成果物（wasm 等）の欠落は静的チェックでは
-          # 検出できないことが多い。存在を明示的に確認する
-          # test -f dist/static/wasm/<name>_bg.wasm || { echo "wasm がありません"; exit 1; }
-
-      - name: 成果物をアップロード
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: dist
-          path: dist/
-          retention-days: 1
-
-  # secret と書き込み権限トークンを扱う job。未信頼コードは一切実行せず、
-  # build job が作った成果物を配信するだけに限定する。
-  # pull_request では実行しない（PR 起動の job には secret・write 権限を
-  # 渡さない）。workflow_dispatch を非 main ブランチから実行しても live へ
-  # デプロイしないよう ref ゲートも掛ける。
-  deploy:
-    needs: build
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      # action-hosting-deploy は結果を check-run として作成する。permissions を
-      # 明示すると未列挙のスコープは none になるため、checks を落とすと 403
-      # （Resource not accessible by integration）でデプロイ前に落ちる。
-      checks: write
-    steps:
-      # firebase.json（Step 3 で作成）を読み込むためリポジトリを checkout する。
-      # この job は main（信頼済み revision）でのみ実行される。
-      # checkout はデフォルトで作業ディレクトリをクリーンにするので、必ず
-      # download-artifact より前に実行する。
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          persist-credentials: false
-
-      - name: 成果物をダウンロード
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: dist
-          path: dist/
-
-      - name: 本番チャンネルへデプロイ（main）
-        # job 側の if と重複するが、防御多層として step 側にも ref ゲートを
-        # 明示する（job の条件が編集で緩められても live 直行を防ぐ）。
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        uses: FirebaseExtended/action-hosting-deploy@500ac625ca2dd40cbd15f7659af953801858032a # v0.11.0
-        with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          projectId: ${{ vars.FIREBASE_PROJECT_ID }}
-          channelId: live
-```
+`deploy.yml` の例（Rust + wasm。ビルド部分は対象プロジェクトに合わせて差し替える）は、Step 5 で実際にファイルを置くとき `references/deploy-workflow.md` を読む。上記の置き換え・分離・secret を渡さない方針は例より優先する。
 
 設計上の要点:
 
 - **PR 起動 workflow には secret・write 権限を渡さない。** `pull_request` イベントで動く job は PR 側の未信頼コードを実行しうるため、`FIREBASE_SERVICE_ACCOUNT` 等の secret や write 権限の `GITHUB_TOKEN` を持たせない。deploy job は `push: main` と `workflow_dispatch` に限定する
 - **live デプロイは `github.ref == 'refs/heads/main'`（既定ブランチの ref）でもゲートする。** イベント種別の条件だけだと `workflow_dispatch` を既定ブランチ以外から実行したときに live へデプロイできてしまう。トリガーを絞った後も ref ゲートを防御多層として必ず入れる（既定ブランチが `main` 以外なら ref も併せて置き換える）
-- **デプロイ先が未設定なら落とす（スキップしない）。** スキップすると「CI は緑なのにサイトが更新されない」状態を検知できません
-- **ドメイン検証は独立した情報源（リポジトリ変数）と突き合わせる。** ビルド出力から期待値を導く検証は、値が誤っていても必ず PASS します。このセッションで唯一「静かに壊れる」性質のバグでした
-- 実装専用リポジトリならパスフィルタは不要。モノレポに置くなら `paths:` で絞ります
+- 例の YAML 側の検証（デプロイ先が未設定なら落とす・ドメインはリポジトリ変数と突き合わせる・パスフィルタ）は `references/deploy-workflow.md` の「設計上の要点（YAML の検証）」を読む
 
 ### Step 6: CI 経由で実際にデプロイされることを確認する
 
@@ -366,16 +182,7 @@ npx --yes "firebase-tools@${FIREBASE_TOOLS_VERSION}" hosting:channel:list --proj
 
 **Why**: `npx firebase-tools` をバージョン未固定で実行すると、npx はローカルキャッシュに無い場合レジストリのその時点の最新版を確認なしで即時取得・実行する。`firebase-tools`（firebase/firebase-tools）パッケージが乗っ取られた場合、これは任意コード実行の経路になる。exact 版（`X.Y.Z`。dist-tag・`^`/`~` レンジは禁止）への固定が信頼アンカーになる。
 
-**固定版の決め方**:
-1. `npm view firebase-tools version` で現在の latest を確認する
-2. `npm view firebase-tools repository.url` が `firebase/firebase-tools` であることを確認する
-3. `npm view firebase-tools time --json` 等で公開日時が不自然でないことを確認する
-
-**更新手順**:
-1. Step 4 フェンス・Step 6 フェンスの両方の `FIREBASE_TOOLS_VERSION` を**同一コミット**で更新する（値は完全一致させる。実行フェンスが独立シェルで実行され得るため両フェンスに代入が必要）
-2. `node --test skills/setup-firebase-hosting/tests/*.mjs` で exact semver・全出現一致・実行行の固定を検証する
-3. 1 リポジトリで実際に実行し、差分が正常であることを確認する
-4. `chore(setup-firebase-hosting): firebase-tools を X.Y.Z へ更新` でコミットする
+固定版の決め方と更新手順（`FIREBASE_TOOLS_VERSION` を 2 つのフェンスで同一コミット更新する・テストで検証する）は、固定版を更新するとき `references/version-pin.md` を読む。
 
 **fail-closed**: 固定版が解決できない場合（該当版の不存在・レジストリ障害等どの原因でも）は `npx` が非ゼロ終了し停止する。未固定 `npx firebase-tools` へのフォールバック再試行は行わない。
 
@@ -383,26 +190,7 @@ npx --yes "firebase-tools@${FIREBASE_TOOLS_VERSION}" hosting:channel:list --proj
 
 ## よくある失敗と原因
 
-| 症状 | 原因 |
-|------|------|
-| `addFirebase` が `403 The caller does not have permission` | Firebase 利用規約が未承諾（IAM 不足と同じ文言。`testIamPermissions` で切り分け） |
-| `403 SERVICE_DISABLED` / `requires a quota project` | API 呼び出しに `x-goog-user-project` ヘッダがない |
-| デプロイ step が `403 Resource not accessible by integration` | `permissions` に `checks: write` がない |
-| CI だけ `command not found`（ローカルは通る） | self-hosted ランナーの PATH に `~/.cargo/bin` がない |
-| CI は緑なのにサイトが更新されない | デプロイ step がスキップされている（変数未設定を fail にしていない） |
-| canonical と実 URL が 301 ずれる | `trailingSlash` の設定が canonical の形式と食い違っている |
-| 更新したのに古い JS/CSS/wasm が配信され続ける | コンテンツハッシュのないファイル名に `immutable` を付けている |
-| デプロイ時に `Unable to add channel domain to Firebase Auth` | Auth 用ロールを付けていないため。Auth を使わないなら無害 |
-
-## 他の GCP サービスを選ばない理由
-
-日本向けサービスの場合、いずれも**コストではなく地理的制約**で不適合です。
-
-| サービス | 不適合の理由 |
-|---------|-------------|
-| Cloud Storage 静的ホスティング | 無料枠が `us-east1` / `us-west1` / `us-central1` 限定。HTTPS には Cloud Load Balancing（月 $18 前後）が必須で無料にならない |
-| Cloud Run | 無料の下り転送が**北米からの 1 GB/月のみ**。東京リージョン配信は 1 リクエスト目から課金対象 |
-| App Engine スタンダード | 下り転送が **1 GB/日**で Firebase Hosting より厳しく、静的配信にインスタンス時間を消費する |
+bootstrap・CI・配信が失敗したときは `references/troubleshooting.md` の症状と原因の表を引く。
 
 ## 自動化できない操作
 
@@ -411,10 +199,6 @@ npx --yes "firebase-tools@${FIREBASE_TOOLS_VERSION}" hosting:channel:list --proj
 | `gcloud auth login` | ブラウザ同意。Google アカウントにつき 1 回 |
 | Firebase 利用規約の承諾 | **コンソール専用**（公式ドキュメントに明記） |
 | 独自ドメインの DNS レコード登録 | レジストラ側の操作。Cloud DNS は有料で Spark の保証が失われる |
-
-## 鍵管理の将来方針
-
-鍵ベース認証（本スクリプトの発行記録方式）は削除根拠を GCP 側に限定する設計だが、鍵そのものの発行・失効・ローテーションという運用コストは残る。Workload Identity Federation（OIDC）へ移行すれば長期有効な鍵を発行しない構成にできるため、鍵管理の必要性自体を解消する根本解決になる。本スキルは構成の単純さを優先して鍵 + 発行記録方式を採るが、長期運用では WIF 移行を検討する。
 
 ## sandbox 環境での実行
 
