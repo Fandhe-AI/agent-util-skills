@@ -35,6 +35,7 @@ tools:
 - `.claude/rules/description-style.md` — description の書き方と YAML の落とし穴
 - `.claude/rules/code-comment-style.md` — 同梱スクリプトのコメント
 - `.claude/rules/security.md` — OWASP Top 10・秘密情報の混入防止
+- `.claude/rules/conventional-commits.md` — コミットを伴う場合のメッセージ形式
 - `.claude/rules/dotclaude-via-temp.md`・`.claude/rules/japanese-style.md`
 
 ## 手順
@@ -49,23 +50,24 @@ ls skills/
 
 ### Step 2: frontmatter の設計
 
-`name` はディレクトリ名と一致させる。`description` は発火トリガー語を含める。`model` は判定・生成なら `sonnet`、機械的なら `haiku`、複雑な計画なら `opus`。`user-invocable` を明示する。`tools` は必要最小限にする。
+`name` はディレクトリ名と一致させる（kebab-case）。`description` はトリガー語（「〜して」「〜スキル」等）を含め 1〜3 文で書く。`model` は判定・生成なら `sonnet`、機械的・集計なら `haiku`、複雑な計画なら `opus`。`tools` は必要最小限のみ列挙する。`user-invocable` はユーザーが直接呼ぶスキルのみ `true`、`argument-hint` は引数を受け取る場合のみ書く。
 
 ### Step 3: 本文の作成
 
-導入 → 使い方・前提 → フロー（Step 1..N、各 Step に目的とコマンド例）→ 検証 → 注意事項の順に書く。構成の詳細は `skill-authoring.md` に従う。
+導入（1〜2 段落で目的）→ 前提条件（必要な場合: ツール・権限・認証状態）→ フロー（Step 1..N を実行順に、依存関係が分かるように。各 Step に目的とコマンド例）→ 注意事項（エッジケース・セキュリティ上の注意）の順に書く。構成の詳細は `skill-authoring.md` に従う。
 
 ### Step 4: セキュリティ自己チェック
 
 - 秘密情報のハードコードが無い
 - 入力値をクォートせずシェルへ渡していない
-- `--no-verify`・`rm -rf` 等を無条件で使っていない
+- `--no-verify`・`rm -rf` 等の危険なオプションを無条件で使っていない
+- OWASP Top 10 の観点でリスクのある処理が無い
 
 問題があればユーザーへ報告し、修正してから次へ進む。
 
 ### Step 5: 書き出しと検証
 
-`skills/<name>/SKILL.md` に Write し、Read で確認する。frontmatter が YAML として妥当で、`name` がディレクトリ名と一致し、空の節や placeholder が無いこと。
+`skills/<name>/SKILL.md` に Write し、Read で確認する。frontmatter が YAML として妥当で、`name` がディレクトリ名と一致し、`description` にトリガー語があり、手順が Step 番号順に論理的に並び、空の節や placeholder が無いこと。
 
 新スキルなら次を案内する。
 
@@ -78,9 +80,9 @@ ln -s ../../skills/<name> .claude/skills/<name>
 ## 完了条件
 
 - `skills/<name>/SKILL.md` が存在し、空でない
-- frontmatter に `name`・`description`・`model`・`user-invocable` がある
+- frontmatter に `name`・`description`・`model` がある
 - 本文に 1 つ以上の Step がある
-- セキュリティ自己チェックを実施した
+- セキュリティ自己チェックを実施し、問題が無い（または報告済み）
 - 新スキルなら symlink 作成と `update-docs` 実行を案内した
 
 ## 報告フォーマット

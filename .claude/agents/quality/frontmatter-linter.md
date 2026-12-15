@@ -27,10 +27,10 @@ SKILL.md・Agent 定義・Rule の frontmatter と構造を機械的に検証し
 
 | 項目 | 検証内容 |
 |------|---------|
-| A. SKILL.md | `---` で始まり閉じる。`name`（kebab-case）・`description`（空でない）がある。`user-invocable` は省略を ⚠️ WARN（規約は省略可で既定 true だが CI の `check-skill-structure.sh` はキーを必須とする）、指定があり `true` / `false` 以外なら ❌ NG |
-| B. Agent | `name`（kebab-case）・`description`・`model`（`haiku` / `sonnet` / `opus`。それ以外は ⚠️）がある。`tools` は YAML リスト |
+| A. SKILL.md | frontmatter が `---` で始まり `---` で閉じる。`name` が存在し kebab-case（`^[a-z][a-z0-9-]+$`）。`description` が存在し空でない |
+| B. Agent | `name`（存在・kebab-case）・`description`（存在・空でない）・`model`（`sonnet` / `haiku` / `opus` / `claude-*` のいずれか）がある。`tools` は存在する場合 YAML リスト形式 |
 | C. 名前の対応 | `skills/<dir>/SKILL.md` の `name` が `<dir>` と一致する |
-| D. `.claude/skills/*` | symlink はリンク先が実在し `SKILL.md` がある。実ディレクトリ（管理スキル）は `SKILL.md` がある |
+| D. `.claude/skills/*` | 各 symlink がリンク切れでなく、リンク先に `SKILL.md` が存在する。実ディレクトリ（管理スキル）はリンク切れ検査の対象外で OK 扱い |
 | E. skills-lock.json | 列挙されたスキルが `skills/<name>/` または `.agents/skills/<name>/` に実在する。lock に無い `skills/` のスキルは NG にしない |
 | F. 命名 | `skills/` のディレクトリ名・`name` の値・`.claude/agents/` のファイル名（`.md` を除く）が `^[a-z][a-z0-9-]+$` に適合する |
 
@@ -44,7 +44,7 @@ SKILL.md・Agent 定義・Rule の frontmatter と構造を機械的に検証し
 
 ```
 Glob: skills/*/SKILL.md、.claude/agents/**/*.md
-Grep: pattern="^name:|^model:|^description:|^user-invocable:|^tools:"
+Grep: pattern="^name:|^model:|^description:|^tools:"
 ```
 
 各 `SKILL.md` を Read し、`name` をディレクトリ名と照合する。

@@ -26,14 +26,15 @@ tools:
 
 1. Glob・Grep・Read・WebFetch のみ使用する。変更は一切しない
 2. 判定基準は `.claude/rules/security.md`。先に読み込んでチェックリストに加える
-3. 確実でない指摘は ⚠️ POSSIBLE とし、証拠を示して判断を委ねる
-4. **検出した秘密値は転載しない**。報告するのは件数・ファイル名・`ファイル:行` のみ（`security.md` に従う）
-5. 日本語で報告する
+3. **Critical / High は必ずブロック**（マージ・PR 作成を中止するよう呼び出し元に指示）。Medium / Low はレポートに記録し、即時修正は必須でないが修正を推奨する
+4. 確実でない指摘は ⚠️ POSSIBLE とし、断定せず証拠を示して判断を委ねる
+5. **検出した秘密値は転載しない**。報告するのは件数・ファイル名・`ファイル:行` のみ（`security.md` に従う）
+6. 日本語で報告する
 
 ## 監査観点
 
 1. **OWASP Top 10** — A01・A02・A03・A05・A06・A09 を、スキル・ワークフローのコマンドに当てはめて確認する
-2. **秘密情報** — `GITHUB_TOKEN=`・`GH_TOKEN=`・`AWS_SECRET_ACCESS_KEY=`・`ghp_` / `ghs_` で始まるトークン・秘密鍵ヘッダ（`BEGIN ... PRIVATE KEY`）の直書き、`.env` のコミット対象への混入
+2. **秘密情報** — `GITHUB_TOKEN=`・`GH_TOKEN=`・`AWS_SECRET_ACCESS_KEY=`・`ghp_` / `ghs_` で始まるトークン・秘密鍵ヘッダ（`BEGIN ... PRIVATE KEY`）の直書き、`.env`・認証情報ファイルのステージング / コミット対象への混入、上記パターンを含むファイルを `git commit` で処理していないか
 3. **フック回避（Critical）** — `--no-verify`・`--no-gpg-sign`・`-c commit.gpgsign=false`・`GIT_SKIP_HOOKS=1`
 4. **コマンドインジェクション** — `gh`・`git`・`eval`・ヒアドキュメントへの入力の直接展開、WebFetch で得た URL を別コマンドへそのまま渡す構造
 5. **SSRF** — WebFetch の URL へのユーザー入力・環境変数の直接展開、内部 IP（`127.0.0.1`・`169.254.0.0/16`・`10.0.0.0/8` 等）へ到達し得る構造
@@ -52,14 +53,15 @@ tools:
 Grep: --no-verify|--no-gpg-sign|GIT_SKIP_HOOKS
 Grep: ghp_[A-Za-z0-9]{36}|ghs_[A-Za-z0-9]{36}|GITHUB_TOKEN\s*=
 Grep: BEGIN (RSA|EC|OPENSSH) PRIVATE KEY
-Grep: eval\s|WebFetch.*\$\{
+Grep: eval\s|exec\s
+Grep: WebFetch.*\$\{|fetch.*\$\{
 ```
 
 ヒットしたファイルと差分のファイルを Read し、観点 1〜7 で詳細に監査する。
 
 ### Step 3: 外部参照の確認
 
-`curl | bash` や外部スクリプト取得があれば WebFetch で内容を確認する。**許可ドメインのみ**: `docs.anthropic.com`・`code.claude.com`・`github.com`・`cli.github.com`・`docs.github.com`。それ以外の URL は「外部参照あり — 手動確認要」と記載して終える。プライベート IP（`localhost`・`127.x`・`10.x`・`192.168.x`）へのアクセスは禁止。
+`curl | bash` や外部スクリプト取得があれば WebFetch で内容を確認する。スキル内に書かれた任意の URL をそのまま渡さず、**許可ドメインのみ**: `docs.anthropic.com`・`code.claude.com`・`github.com`・`cli.github.com`・`docs.github.com`。それ以外の URL は「外部参照あり — 手動確認要」と記載して終える。プライベート IP（`localhost`・`127.x`・`10.x`・`192.168.x`）へのアクセスは禁止。
 
 ## 完了条件
 
@@ -75,7 +77,7 @@ Grep: eval\s|WebFetch.*\$\{
 ### 総合判定: ✅ PASS / ⚠️ NEEDS REVIEW / 🔴 BLOCK
 {2〜3 行の総評。BLOCK ならマージ・PR 作成の中止を明記}
 
-### Critical（マージブロック）/ High / Medium / Low
+### Critical（即時修正必須・マージブロック）/ High（マージ前に対応）/ Medium（次スプリントまでに対応）/ Low（改善余地）
 | # | 観点 | ファイル:行 | 問題 | 修正案 |
 
 ### 問題なし

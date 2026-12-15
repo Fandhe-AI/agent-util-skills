@@ -14,7 +14,7 @@
 | references の 1 ファイル | 30 KB 以内・主題別 | 34 本中 30 KB 超 1 本（`actions-usage-dashboard/references/data-sources.md` 88,159 B） |
 | CLAUDE.md | 20 KB 以下 | 導入前 19,513 B → 導入後 19,959 B |
 | `paths:` 無しの rules | 1 本 5 KB 以下・合計 30 KB 以下 | 点検前は 9 本・54,005 B（`ruleset-policy.md` 22,537 B・`security.md` 9,683 B が 5 KB 超）。点検後は本規約を含む 9 本・29,786 B で、最大は `security.md` の 4,992 B |
-| `.claude/agents/**/*.md`（12 本） | 1 本 5 KB 目安 | 点検前は 80,139 B で 11 本が 5 KB 超（最大 10,260 B）。点検後は 49,933 B で、5 KB 超は `test-runner.md`（7,604 B）だけ |
+| `.claude/agents/**/*.md`（12 本） | 1 本 5 KB 目安 | 点検前は 80,139 B で 11 本が 5 KB 超（最大 10,260 B）。点検後は 56,994 B で、5 KB 超は 5 本（`skill-reviewer.md` 7,950 B・`test-runner.md` 7,604 B・`security-auditor.md` 5,333 B・`reference-researcher.md` 5,143 B・`agent-author.md` 5,073 B）。圧縮で意味が変わらないよう、禁止・許可・責務・判定基準・終了条件は元のまま残した |
 
 `.claude/skills/` の実ディレクトリの管理スキル（`create-skill` 8,835 B・`create-agent` 8,095 B）は予算内。symlink と `.agents/skills/*`（配布されたコピー）はこのリポジトリで編集しないため対象外で、一覧にも含めない。
 
@@ -37,7 +37,7 @@
 | `skills/setup-github-pages/SKILL.md` | 29,856 B | 上限内だが目標 20 KB 超（目標超は他に 5 本） |
 | `.claude/rules/tool-neutral-skills.md` | 32,271 B | `paths:` 付きのため常時ロードではないが、`skills/`・`.claude/agents/` を触ると全文入る |
 | `.claude/rules/skill-authoring.md`・`.claude/rules/github-actions.md` | 12,653 B・11,506 B | 同上（`paths:` 付き） |
-| `.claude/agents/quality/test-runner.md` | 7,604 B | 10,260 B から縮めた。許可コマンドの列挙・実行コマンド・報告書式は意味を落とさず残すと 5 KB に収まらない |
+| `.claude/agents/quality/skill-reviewer.md`・`test-runner.md`・`security-auditor.md`・`reference-researcher.md`・`agent-author.md` | 7,950 B・7,604 B・5,333 B・5,143 B・5,073 B | 意味の保存を優先して 5 KB 目安を超えている。観点 A〜G の判定基準（skill-reviewer）、許可コマンドの列挙・報告書式（test-runner）などは元のまま残した |
 
 `paths:` 付きの rules は予算の対象（5 KB・合計 30 KB）外だが、該当パスの作業では全文入るため、大きいものは詳細を `docs/rules/<rule 名>/` へ移す候補になる。
 

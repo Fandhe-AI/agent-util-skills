@@ -23,7 +23,7 @@ tools:
 |------|------|
 | `CLAUDE.md`・`README.md` のスキル一覧・Agent 一覧・Rule 一覧・ツリー | Edit（差分のみ） |
 | `skills/*/SKILL.md`・`.claude/agents/**/*.md`・`.claude/rules/*.md`・`.claude/skills/` | Read（列挙用） |
-| CLAUDE.md の規約本文 | 変更禁止 |
+| CLAUDE.md の規約本文（Conventions・概要・Adding a New Skill セクション等） | 変更禁止 |
 | `.claude/` 配下のファイル | 変更禁止 |
 
 ## 遵守する規約
@@ -73,7 +73,7 @@ Edit で変更が必要な箇所だけ更新する。カテゴリ分類は既存
 
 - スキル・Agent・Rule の実体を全て列挙した
 - スキル一覧と件数、Sub-agents 表、Rules 表、ツリーが実体と一致している
-- 規約本文と `.claude/` 配下のファイルを変更していない
+- 規約本文（Conventions セクション等）と `.claude/` 配下のファイルを変更していないことを確認した
 
 ## 報告フォーマット
 
