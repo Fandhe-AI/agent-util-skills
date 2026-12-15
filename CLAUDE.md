@@ -108,7 +108,7 @@ AGENTS.md                             -- ai-review が参照するレビュー�
 
 main の役割は **対話・計画・委譲・報告** に徹する。token を消費する作業（調査・ファイル作成・編集・レビュー）は専門サブエージェントへ委譲する。
 
-詳細（パスベースの切り替え・model 配分・並列化）は `.claude/rules/delegation.md` と `.claude/rules/delegation-impl.md` を参照。`CLAUDE.md`・`README.md` の作成・編集も作成・編集モード（`delegation-impl.md`）。独立タスクは同一メッセージ内で複数 Agent を起動して並列実行する。
+詳細（パスベースの切り替え・並列化）は `.claude/rules/delegation.md` と `.claude/rules/delegation-impl.md` を参照。model 配分（Sonnet: 判定・生成、Haiku: 機械的・集計処理、Opus: 複雑な計画立案）は `.claude/rules/delegation.md` の「model 配分戦略」節が正で、エージェントごとの model は下の Sub-agents の表にある。`CLAUDE.md`・`README.md` の作成・編集も作成・編集モード（`delegation-impl.md`）。独立タスクは同一メッセージ内で複数 Agent を起動して並列実行する。
 
 `.agents/skills/` は vendored な消費専用ディレクトリのため、このマッピングの対象外（直接編集しない）。
 

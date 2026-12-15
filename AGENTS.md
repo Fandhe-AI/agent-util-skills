@@ -207,7 +207,7 @@ Fandhe-AI/actions の reusable workflow を `@latest` で呼び出す wrapper）
   reference-researcher / skill-reviewer / security-auditor / frontmatter-linter /
   plan-verifier）へ Write/Edit の権限を付与する変更は責務境界の破壊として指摘する
 - **モデル配分（P2）**: sonnet は調査/著作/検証・haiku は機械的チェックという配分
-  （`CLAUDE.md`）と整合させる
+  （`.claude/rules/delegation.md` の「model 配分戦略」節と `CLAUDE.md` の Sub-agents 表）と整合させる
 - **コミット規約（P2）**: 日本語 Conventional Commits。`--no-verify` の使用を促す・前提とする
   記述は P1
 
