@@ -37,7 +37,7 @@ helper の共有: FetchError / gh_api / nonneg_num / safe / CTRL_RE / MAX_NAME_L
   billing の assume_current_visibility が真でない）で unknown があるときだけ。分類済みの quota は
   現在の公開範囲と換算式に依存し上振れもあるため「約 X 分（概算）」と出す。分類済みかどうかは
   対象月ではなく入力全体で判定する（雛形 templates/dashboard/index.html の quotaApprox と同じ規則）。
-  規則は references/data-sources.md「含有枠の消費の確度」。
+  規則は references/data-sources/conversion.md「含有枠の消費の確度」。
 
 アクセス: gh api（読み取り 1 回、--plan 指定時は 0 回）のみ。トークンは扱わない。標準ライブラリだけで動く。
 """
@@ -262,7 +262,7 @@ def breakdown(rows, included_minutes, has_jobs, has_billing=True, estimated=Fals
     unknown 分だけ少なく数えている場合に限る。--assume-current-visibility で分類した quota は
     現在の公開範囲と定価 ÷ Linux 単価の換算に依存し、上振れも下振れもあり得るため概算（approximate）とする。
     assume_current が None（旧形式）でも included / public_free 行や quota > 0 があれば分類済みとみなす
-    （安全側。過大な値を下限と誤認させない）。条件は references/data-sources.md「含有枠の消費の確度」。
+    （安全側。過大な値を下限と誤認させない）。条件は references/data-sources/conversion.md「含有枠の消費の確度」。
     classified は入力全体で判定した結果（is_classified）。None なら rows だけで判定する。
     billing_partial は billing の取得期間が対象月の一部だけのとき真。未取得の分が欠けた quota から残量・割合を
     出すと確定値に見えるため、残量と割合は不明（None）にする（超過分は下限として出す。ダッシュボード雛形の
@@ -395,7 +395,7 @@ def build_summary(org, rows, sources, month, plan, plan_warning, group_by, top, 
         if bd["unknown"]["minutes"] > 0:
             warnings.append("区分不明あり（削除済み・権限不足のリポジトリ）。含有枠の残量・割合は不明")
         warnings.append("含有枠の消費は現在の公開範囲での分類と定価 ÷ Linux 単価の換算による概算で、"
-                        "請求画面より多くも少なくもなり得る（references/data-sources.md「含有枠の消費の確度」）")
+                        "請求画面より多くも少なくもなり得る（references/data-sources/conversion.md「含有枠の消費の確度」）")
     elif has_billing and bd["unknown"]["minutes"] > 0:
         warnings.append("区分不明あり。含有枠の消費は下限で、残量・割合は不明。期間中に公開範囲が変わっていないと保証できる場合だけ、"
                         "fetch_billing.py に --assume-current-visibility を付けると現在の公開範囲で分類できる"

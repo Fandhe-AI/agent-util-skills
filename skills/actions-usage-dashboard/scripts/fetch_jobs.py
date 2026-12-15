@@ -68,7 +68,7 @@ runs 一覧の縮小（cursor）: キャッシュの "cursor"（{repo: {since, f
       "GitHub Actions <id>" で、実データで確認済み）。
   独自ランナーグループに置いた GitHub ホストの larger runner は billing に載るため含めたくない。
   runner_name が "GitHub Actions" で始まるものを除くことで外すが、larger runner の runner_name の表記は
-  未確認（references/data-sources.md の「二重計上を避ける理由」）。runner_group は集計の見出しにも使う。
+  未確認（references/data-sources/jobs-api.md の「二重計上を避ける理由」）。runner_group は集計の見出しにも使う。
 
 取得範囲: 出力は job の開始日（started_at の UTC 日）で期間を絞るが、runs API は作成日でしか絞れない。
   期間開始前に作られ、キュー待ち・承認待ちのあと期間内に開始した job や再実行分を拾うため、全件取得の一覧は
