@@ -30,7 +30,7 @@ workflow のジョブは、変更内容によっては起動しない。required
 すべてで実行されている context」に限る。
 
 
-- `./verification.md` — ruleset 変更後の確認（実測して証拠を示す）
-- `./security.md` — bypass 経路・認証境界の観点
+- `.claude/rules/verification.md` — ruleset 変更後の確認（実測して証拠を示す）
+- `.claude/rules/security.md` — bypass 経路・認証境界の観点
 - `.agents/skills/implement-issue-tree/references/automerge-design.md` — G0 の全判定と設計根拠
 - `.agents/skills/setup-repo-guards/SKILL.md`（vendored スキル。Fandhe-AI/agent-cli-skills 由来）— ruleset の初期構築手順

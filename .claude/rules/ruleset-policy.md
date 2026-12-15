@@ -8,6 +8,8 @@ paths:
   - ".github/workflows/**"
   - ".agents/skills/setup-repo-guards/**"
   - ".agents/skills/implement-issue-tree/**"
+  - ".claude/skills/setup-repo-guards/**"
+  - ".claude/skills/implement-issue-tree/**"
   - "docs/rules/ruleset-policy/**"
 applies_to: setup-repo-guards, implement-issue-tree, ruleset を変更する全作業
 ---

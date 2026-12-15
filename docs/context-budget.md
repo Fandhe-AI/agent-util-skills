@@ -13,7 +13,7 @@
 | SKILL.md（`skills/` の自前 7 本） | 上限 30 KB・目標 20 KB・500 行以下 | 30 KB 超 0 本（最大 `setup-github-pages` 29,856 B）・20 KB 超 6 本・500 行超 0 本（最大 415 行） |
 | references の 1 ファイル | 30 KB 以内・主題別 | 34 本中 30 KB 超 1 本（`actions-usage-dashboard/references/data-sources.md` 88,159 B） |
 | CLAUDE.md | 20 KB 以下 | 導入前 19,513 B → 導入後 19,959 B |
-| `paths:` 無しの rules | 1 本 5 KB 以下・合計 30 KB 以下 | 点検前は 9 本・54,005 B（`ruleset-policy.md` 22,537 B・`security.md` 9,683 B が 5 KB 超）。点検後は本規約を含む 9 本・29,430 B で、最大は `security.md` の 4,992 B |
+| `paths:` 無しの rules | 1 本 5 KB 以下・合計 30 KB 以下 | 点検前は 9 本・54,005 B（`ruleset-policy.md` 22,537 B・`security.md` 9,683 B が 5 KB 超）。点検後は本規約を含む 9 本・29,786 B で、最大は `security.md` の 4,992 B |
 | `.claude/agents/**/*.md`（12 本） | 1 本 5 KB 目安 | 点検前は 80,139 B で 11 本が 5 KB 超（最大 10,260 B）。点検後は 49,933 B で、5 KB 超は `test-runner.md`（7,604 B）だけ |
 
 `.claude/skills/` の実ディレクトリの管理スキル（`create-skill` 8,835 B・`create-agent` 8,095 B）は予算内。symlink と `.agents/skills/*`（配布されたコピー）はこのリポジトリで編集しないため対象外で、一覧にも含めない。
@@ -46,7 +46,7 @@
 - 巨大ファイルは全文を読まず、見出しを grep して該当見出しの周辺だけを読む。
 - 同じファイルを繰り返し読まない。必要な箇所は 1 回で読み切り、要点を計画に写す。
 - 調査は subagent に委譲し、要約だけ受け取る。報告にログ全文を貼らない。
-- 大きい出力（`gh`・`git log`・テストログ）は要約するか先頭だけに絞る。
+- 大きい出力（`gh`・`git log`・テストログ）は、検証では出力全体と終了コードを確認する（出力はファイルに受ける）。要約するのは呼び出し元への報告だけ。
 - 移設先を作るときは節ごとにファイルを分ける。
 
 ## 測り方
