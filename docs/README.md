@@ -11,6 +11,7 @@
 | [actions-usage-dashboard-field-test.md](actions-usage-dashboard-field-test.md) | actions-usage-dashboard を実 org に通した実測記録（未検証事項と後続手順つき） |
 | [repo-structure-details.md](repo-structure-details.md) | CLAUDE.md の Repository Structure の詳細原本（スクリプト・テストの契約・vendored 一覧） |
 | [context-budget.md](context-budget.md) | context 予算規約（`.claude/rules/context-budget.md`）の根拠・予算ごとの実測・現状の超過・測り方 |
+| [rules/](rules/security/owasp-table.md) | `.claude/rules/` から移した規約の詳細（`security/`: OWASP の表・秘密情報の検出コマンド・コマンドインジェクションの例・SSRF の禁止アドレス、`ruleset-policy/`: strict の理由・補償策の実測記録・一括更新後の検証手順）。常時ロードされない |
 
 ## ガード検証
 

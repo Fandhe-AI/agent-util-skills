@@ -103,6 +103,7 @@ docs/
   skill-network-requirements.md       -- 各スキルのネットワーク・sandbox 実行要件
   repo-structure-details.md           -- Repository Structure の詳細（スクリプト・テストの契約・vendored 一覧）
   context-budget.md                   -- context 予算の根拠と現状
+  rules/                              -- .claude/rules から移した詳細（security・ruleset-policy）
 AGENTS.md                             -- ai-review が参照するレビュー観点集
 ```
 
