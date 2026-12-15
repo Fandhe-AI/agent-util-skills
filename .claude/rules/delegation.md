@@ -62,3 +62,7 @@ prompt: "skills/ 配下の全スキルの frontmatter を読み、name・descrip
 - 大量ファイルの逐次 Read（→ skill-explorer 等へ委譲）
 - セキュリティ監査（→ security-auditor へ委譲）
 - 「単純だから」「数行だから」を理由に委譲をスキップすること
+
+## ruleset を触る作業
+
+ruleset・branch protection を読み書きする作業（`gh api` だけの作業を含む）の前に、`.claude/rules/ruleset-policy.md` を必ず読む（`paths:` 付きのため自動では読み込まれない）。
