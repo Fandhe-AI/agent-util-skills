@@ -37,7 +37,7 @@
 | `skills/setup-github-pages/SKILL.md` | 29,856 B | 上限内だが目標 20 KB 超（目標超は他に 5 本） |
 | `.claude/rules/tool-neutral-skills.md` | 32,271 B | `paths:` 付きのため常時ロードではないが、`skills/`・`.claude/agents/` を触ると全文入る |
 | `.claude/rules/skill-authoring.md`・`.claude/rules/github-actions.md` | 12,653 B・11,506 B | 同上（`paths:` 付き） |
-| `.claude/agents/quality/skill-reviewer.md`・`test-runner.md`・`security-auditor.md`・`reference-researcher.md`・`agent-author.md` | 6,278 B・7,604 B・5,266 B・5,143 B・5,136 B（`agent-author.md`） | 意味の保存を優先して 5 KB 目安を超えている。skill-reviewer と security-auditor は報告書式を `docs/agents/<name>/report-format.md` へ原文のまま移した（観点 A〜G の判定基準は本文に残した）。許可コマンドの列挙・報告書式（test-runner）などは元のまま残した |
+| `.claude/agents/quality/skill-reviewer.md`・`test-runner.md`・`security-auditor.md`・`reference-researcher.md`・`agent-author.md` | 6,278 B・7,604 B・6,169 B・5,143 B・5,136 B（`agent-author.md`） | 意味の保存を優先して 5 KB 目安を超えている。skill-reviewer と security-auditor は報告書式を `docs/agents/<name>/report-format.md` へ原文のまま移した（観点 A〜G の判定基準は本文に残した）。security-auditor は観点 1 の OWASP チェック内容の表を原文のまま本文に残す。許可コマンドの列挙・報告書式（test-runner）などは元のまま残した |
 
 `paths:` 付きの rules は予算の対象（5 KB・合計 30 KB）外だが、該当パスの作業では全文入るため、大きいものは詳細を `docs/rules/<rule 名>/` へ移す候補になる。
 
