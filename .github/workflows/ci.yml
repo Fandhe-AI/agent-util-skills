@@ -159,13 +159,15 @@ jobs:
             exit 1
           fi
 
-      - name: Run tool-neutral checker tests
-        # check-tool-neutral.sh の回帰テスト（標準ライブラリの unittest のみ・追加依存なし）。
+      - name: Run tool-neutral and skill-structure checker tests
+        # check-tool-neutral.sh・check-skill-structure.sh の回帰テスト（標準ライブラリの unittest のみ・追加依存なし）。
         # 検査が「検出できること」を固定する。新しい job を足さないよう skill-tests の step にしている
         # テストは .claude/rules/tool-neutral-skills.md を読むが、skip-globs に .claude/** があるため
         # changed-paths の判定は使わず常に実行する（4 秒程度）。先行 step が失敗しても実行する
         if: ${{ !cancelled() }}
-        run: python3 .github/scripts/test_check_tool_neutral.py
+        run: |
+          python3 .github/scripts/test_check_tool_neutral.py
+          python3 .github/scripts/test_check_skill_structure.py
 
   # --------------------------------------------------
   # lint-docs（ドキュメント／設定ファイル系 lint）
