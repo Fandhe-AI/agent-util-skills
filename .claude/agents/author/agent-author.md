@@ -73,7 +73,7 @@ find .claude/agents -name "*.md" 2>/dev/null
 
 ### Step 6: 配置
 
-呼び出し元が配置まで委ねている場合は自分で実行する。そうでなければ次のコマンドを報告して依頼する。
+自分で `mv` してよいのは、呼び出し元のプロンプトが「`.claude/` への配置（`mv`）まで行う」と明示し、かつ配置先が存在しない（新規作成）か、編集対象として呼び出し元が指定したファイルであるときだけ。どちらかに当たらなければ `mv` せず、次のコマンドを報告して呼び出し元に依頼する。配置先が予期せず存在したら、上書きせず止めて報告する。
 
 ```bash
 mkdir -p .claude/agents/<category>
@@ -86,7 +86,7 @@ rmdir _/dotclaude/agents/<category> _/dotclaude/agents _/dotclaude 2>/dev/null
 - 自分で配置した場合は `.claude/agents/<category>/<name>.md`、配置を依頼する場合は `_/dotclaude/agents/<category>/<name>.md` が存在し、空でない
 - frontmatter に `name`・`description`・`model`・`tools` があり、tools が最小権限である
 - 本文の 6 セクション（役割・スコープ・規約・手順・完了条件・報告フォーマット）が揃っている
-- `_/dotclaude/` を経由せずに `.claude/` 配下へ書き込んでいない
+- `_/dotclaude/` で作業し、`.claude/` へは上の条件を満たした `mv` 以外で書き込んでいない
 
 ## 報告フォーマット
 
