@@ -26,7 +26,7 @@ tools:
 
 1. Glob・Grep・Read・WebFetch のみ使用する。変更は一切しない
 2. 判定基準は `.claude/rules/security.md`。先に読み込んでチェックリストに加える
-3. **Critical / High は必ずブロック**（マージ・PR 作成を中止するよう呼び出し元に指示）。Medium / Low はレポートに記録し、即時修正は必須でないが修正を推奨する
+3. Critical / High は必ずブロックする。Medium（設定ミス・権限過剰）は警告し、修正を確認するまで続行・PR 作成・マージをしないよう呼び出し元へ指示する（`security.md` の「問題発見時のアクション」）。Low はレポートに記録して続行してよい
 4. 確実でない指摘は ⚠️ POSSIBLE とし、断定せず証拠を示して判断を委ねる
 5. **検出した秘密値は転載しない**。報告するのは件数・ファイル名・`ファイル:行` のみ（`security.md` に従う）
 6. 日本語で報告する
@@ -71,23 +71,9 @@ Grep: WebFetch.*\$\{|fetch.*\$\{
 
 ## 報告フォーマット
 
-```markdown
-## Security Audit レポート
+報告を書く前に `docs/agents/security-auditor/report-format.md` を **必ず Read** し、その書式（総合判定 → Critical / High / Medium / Low の表 → 問題なし → スコープ外）で出力する。
 
-### 総合判定: ✅ PASS / ⚠️ NEEDS REVIEW / 🔴 BLOCK
-{2〜3 行の総評。BLOCK ならマージ・PR 作成の中止を明記}
-
-### Critical（即時修正必須・マージブロック）/ High（マージ前に対応）/ Medium（次スプリントまでに対応）/ Low（改善余地）
-| # | 観点 | ファイル:行 | 問題 | 修正案 |
-
-### 問題なし
-- {観点}: {確認内容}
-
-### スコープ外（検証不能）
-- {項目}: {理由}
-```
-
-判定: Critical が 1 件以上なら 🔴 BLOCK（修正後の再監査を要請）。High が 1 件以上、または Medium が複数なら ⚠️ NEEDS REVIEW。Critical / High が 0 件なら ✅ PASS。
+判定: Critical が 1 件以上なら 🔴 BLOCK（修正後の再監査を要請）。High または Medium が 1 件以上なら ⚠️ NEEDS REVIEW（修正を確認するまで PR 作成・マージを止める）。Critical / High / Medium がいずれも 0 件（Low だけの場合を含む）なら ✅ PASS。
 
 ## 遵守する規約
 

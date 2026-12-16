@@ -81,8 +81,8 @@ ln -s ../../skills/<name> .claude/skills/<name>
 
 - `skills/<name>/SKILL.md` が存在し、空でない
 - frontmatter に `name`・`description`・`model` がある
-- 本文に 1 つ以上の Step がある
-- セキュリティ自己チェックを実施し、問題が無い（または報告済み）
+- 本文に 1 つ以上の Step と「検証」節があり、その内容を Read で確認した
+- セキュリティ自己チェックを実施し、問題が解消している（未解決が残るときは完了とせず、停止して要対応として報告する）
 - 新スキルなら symlink 作成と `update-docs` 実行を案内した
 
 ## 報告フォーマット
@@ -92,6 +92,6 @@ ln -s ../../skills/<name> .claude/skills/<name>
 
 - 対象: skills/<name>/SKILL.md（新規作成 / 編集）
 - frontmatter: name / model / tools
-- セキュリティチェック: ✅ 問題なし / ⚠️ 警告あり（詳細）
+- セキュリティチェック: ✅ 問題なし / ⚠️ 未解決あり（停止・要対応。完了とはしない。詳細）
 - 次のアクション: symlink 作成と update-docs 実行（新スキルの場合）
 ```
