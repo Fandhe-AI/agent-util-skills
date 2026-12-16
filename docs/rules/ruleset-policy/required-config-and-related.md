@@ -1,6 +1,6 @@
 # 適用範囲・必須構成・関連ルール（原文）
 
-`.claude/rules/ruleset-policy.md` の冒頭の説明、strict の規約文、「strict 以外の必須構成」節、「関連ルール」節の原文。rule 本体には要約（必須構成の表は同一）を残している。
+`.claude/rules/ruleset-policy.md` の冒頭の説明、strict の規約文、「strict 以外の必須構成」節、「関連ルール」節の原文。rule 本体には要約を残している。rule 本体と逐語で同じ規範文（必須構成の表・条件付き実行のチェックの規約）は rule 本体を正本とし、ここでは参照に置き換えた。
 
 `implement-issue-tree` の並列ラン + クライアント側自動マージ（`autoMerge: true`）を成立させるための、
 ベースブランチ ruleset の構成規約。ruleset を新規作成・変更するとき（`setup-repo-guards` の実行、
@@ -14,20 +14,12 @@ Fandhe-AI 配下リポジトリへの一括適用、required check 名の変更�
 1 つでも欠けると `server-enforcement-missing` / `classic-unsupported` / `issuer-unbound` で
 マージせず `blocked` 終端する。
 
-| 項目 | 構成 |
-|------|------|
-| ruleset のソース | Repository ruleset（`ruleset_source_type == "Repository"`）。Organization 継承は検証不能で辞退 |
-| bypass | 全適用 ruleset で `bypass_actors` が空配列 |
-| enforcement | `active`（`disabled` / `evaluate` は不可） |
-| required status checks | 1 件以上。**PR で必ず実行される** context のみを登録する |
-| 発行元束縛 | required check の全エントリに数値の `integration_id` |
-| レビュースレッド | `pull_request` ルールの `required_review_thread_resolution: true` |
-| 外部チェック App | `args.externalChecks` で宣言した context を、その App の `integration_id` 束縛付きで required に含める |
+必須構成の表（7 項目）は `.claude/rules/ruleset-policy.md` の「strict 以外の必須構成（自動マージ opt-in 時）」を参照。
 
-**条件付き実行のチェックを required にしない。** `on.pull_request` に `paths` フィルタを持つ
+「条件付き実行のチェックを required にしない」と required 候補の限定は `.claude/rules/ruleset-policy.md` の
+「strict 以外の必須構成（自動マージ opt-in 時）」を参照。理由の原文: `on.pull_request` に `paths` フィルタを持つ
 workflow のジョブは、変更内容によっては起動しない。required に登録すると「Expected」のまま
-永久に埋まらず、その PR は恒久的にマージ不能になる。required 候補は「直近の merged PR
-すべてで実行されている context」に限る。
+永久に埋まらず、その PR は恒久的にマージ不能になる。
 
 
 - `.claude/rules/verification.md` — ruleset 変更後の確認（実測して証拠を示す）
