@@ -5,12 +5,11 @@ applies_to: skills/ と .claude/ と CLAUDE.md を編集する全作業
 
 # context 予算規約
 
-スキル起動・新規セッションのたびに SKILL.md・CLAUDE.md・`paths:` 無しの rules が全文 context へ入り、委譲のたびに agent の本文が入る。**context の消費は常に最小にする。** 一度増えた常時ロードは毎回のセッションで払い続けることになるため、増やさない。根拠・実測・現状の超過は `../../docs/context-budget.md`。KB は 1,000 バイト（`wc -c`）で数える。
+スキル起動・新規セッションのたびに SKILL.md・CLAUDE.md・`paths:` 無しの rules が全文 context へ入り、委譲のたびに agent の本文が入る。**context の消費は常に最小にする。** 根拠・実測・現状の超過は `../../docs/context-budget.md`。KB は 1,000 バイト（`wc -c`）で数える。
 
 ## 原則
 
 - **常時ロードを純増させない。** CLAUDE.md・`paths:` の無い rules・agents に書き足す前に、`paths:` 付きの rule、`docs/` の主題別ファイル、コミットや PR 本文で足りないかを考える。足すなら、同じ量を削るか移す。
-- **`paths:` は特定のパスの作業でしか要らない rule にだけ付ける。** コミット・セキュリティ・委譲・検証など、パスに紐づかない行動規範には付けない（必要な場面で読まれなくなる）。
 - **要約で縮めない。** 禁止事項・判定基準・停止条件・完了条件は削らない。減らすときは、原文のまま移動させる。
 - **常時ロードを増減させる PR では、本文に増減のバイト数を書く。**
 
@@ -21,7 +20,7 @@ applies_to: skills/ と .claude/ と CLAUDE.md を編集する全作業
 | SKILL.md | 上限 30 KB・目標 20 KB・500 行以下。超えるときは詳細を `references/` へ主題別に分ける |
 | references の 1 ファイル | 30 KB 以内。主題別に分け、単一の巨大 `DETAIL.md` に集約しない |
 | CLAUDE.md | 20 KB 以下。ツリー・一覧の詳細は `docs/repo-structure-details.md` へ |
-| `paths:` 無しの rules | 1 本 5 KB 以下・合計 30 KB 以下。特定パスの作業でしか要らない rule には `paths:` を付ける |
+| `paths:` 無しの rules | 1 本 5 KB 以下・合計 30 KB 以下。特定パスの作業でしか要らない rule にだけ `paths:` を付ける。コミット・セキュリティ・委譲・検証などパスに紐づかない行動規範には付けない（必要な場面で読まれなくなる） |
 | `.claude/agents/**/*.md` | 1 本 5 KB 目安。frontmatter の `name`・`description`・`model`・`tools` は予算のために変えない |
 
 ## 書き方
@@ -39,4 +38,4 @@ applies_to: skills/ と .claude/ と CLAUDE.md を編集する全作業
 
 ## 守り方
 
-新しい CI チェックは追加しない。規約と PR レビューで守る。既存の超過は、そのファイルを触る PR で予算内へ寄せる。現状の超過の一覧は `../../docs/context-budget.md`。
+新しい CI チェックは追加しない。規約と PR レビューで守る。既存の超過は、そのファイルを触る PR で予算内へ寄せる。
