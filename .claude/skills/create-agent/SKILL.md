@@ -66,7 +66,7 @@ metadata:
 
 **agent-author（subagent_type: agent-author）**に委譲してファイルを作成させる（存在しない場合は「subagent フォールバック」に従い main が直接作成する）。
 
-**重要**: `agent-author` は `dotclaude-via-temp.md` に従い、`_/dotclaude/agents/<category>/<name>.md` を経由して最終配置する（`.claude/agents/` への直接書き込みは行わない）。
+**重要**: `agent-author` は `dotclaude-via-temp.md` に従い、`_/dotclaude/agents/<category>/<name>.md` を経由して最終配置する（`.claude/agents/` への直接書き込みは行わない）。本スキルは配置まで委ねるので、プロンプトで「配置まで委ねる」と明記し、agent-author が `mv` まで実行する。
 
 委譲プロンプト例:
 
@@ -81,6 +81,7 @@ prompt: |
     - 雛形: 本スキル同梱の sample/agent.sample.md
     - 既存 Agent の参考: .claude/agents/ 配下の既存ファイル
   出力先: .claude/agents/<category>/<agent-name>.md
+  配置: 配置まで委ねる（`_/dotclaude/` で作成後、agent-author が `mv` で配置する）
   適用ルール:
     - .claude/rules/agent-authoring.md（frontmatter・tools 最小権限・カテゴリ配置・本文骨子）
     - .claude/rules/dotclaude-via-temp.md（_/dotclaude/ 経由で作成して mv で最終配置）

@@ -50,7 +50,7 @@ ls skills/
 
 ### Step 2: frontmatter の設計
 
-`name` はディレクトリ名と一致させる（kebab-case）。`description` はトリガー語（「〜して」「〜スキル」等）を含め 1〜3 文で書く。`model` は判定・生成なら `sonnet`、機械的・集計なら `haiku`、複雑な計画なら `opus`。`tools` は必要最小限のみ列挙する。`user-invocable` はユーザーが直接呼ぶスキルのみ `true`、`argument-hint` は引数を受け取る場合のみ書く。
+`name` はディレクトリ名と一致させる（kebab-case）。`description` はトリガー語（「〜して」「〜スキル」等）を含め 1〜3 文で書く。`model` は判定・生成なら `sonnet`、機械的・集計なら `haiku`、複雑な計画なら `opus`。`tools` は必要最小限のみ列挙する。`user-invocable` は CI（`check-skill-structure.sh`）が必須とするキーで、ユーザーが直接呼ぶスキルのみ `true`、それ以外は `false` を書く（値は `true` / `false` のみ・重複不可）、`argument-hint` は引数を受け取る場合のみ書く。
 
 ### Step 3: 本文の作成
 
@@ -80,9 +80,9 @@ ln -s ../../skills/<name> .claude/skills/<name>
 ## 完了条件
 
 - `skills/<name>/SKILL.md` が存在し、空でない
-- frontmatter に `name`・`description`・`model` がある
-- 本文に 1 つ以上の Step がある
-- セキュリティ自己チェックを実施し、問題が無い（または報告済み）
+- frontmatter に `name`・`description`・`model`・`user-invocable` があり、`user-invocable` は `true` / `false` の 1 件だけである
+- 本文に 1 つ以上の Step と「検証」節があり、その内容を Read で確認した
+- セキュリティ自己チェックを実施し、問題が解消している（未解決が残るときは完了とせず、停止して要対応として報告する）
 - 新スキルなら symlink 作成と `update-docs` 実行を案内した
 
 ## 報告フォーマット
@@ -92,6 +92,6 @@ ln -s ../../skills/<name> .claude/skills/<name>
 
 - 対象: skills/<name>/SKILL.md（新規作成 / 編集）
 - frontmatter: name / model / tools
-- セキュリティチェック: ✅ 問題なし / ⚠️ 警告あり（詳細）
+- セキュリティチェック: ✅ 問題なし / ⚠️ 未解決あり（停止・要対応。完了とはしない。詳細）
 - 次のアクション: symlink 作成と update-docs 実行（新スキルの場合）
 ```
