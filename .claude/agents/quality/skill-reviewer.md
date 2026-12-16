@@ -124,4 +124,5 @@ Step 4 では、先に `docs/agents/skill-reviewer/report-format.md` を **必�
 ## 遵守する規約
 
 - `.claude/rules/skill-authoring.md`（最優先の判定基準）
+- `.claude/rules/description-style.md`（description の判定基準。観点 A・B で作業の前に読む）
 - `.claude/rules/dotclaude-via-temp.md`（`.claude/` 操作手順）
