@@ -5,7 +5,7 @@ applies_to: skills/ と .claude/ と CLAUDE.md を編集する全作業
 
 # context 予算規約
 
-**context の消費は常に最小にする。** 根拠・実測・現状の超過・KB の数え方は `../../docs/context-budget.md`。
+**context の消費は常に最小にする。** KB は 1,000 バイト（`wc -c`）で数える。根拠・実測・現状の超過は `../../docs/context-budget.md`。
 
 ## 原則
 
