@@ -50,7 +50,7 @@ ls skills/
 
 ### Step 2: frontmatter の設計
 
-`name` はディレクトリ名と一致させる（kebab-case）。`description` はトリガー語（「〜して」「〜スキル」等）を含め 1〜3 文で書く。`model` は判定・生成なら `sonnet`、機械的・集計なら `haiku`、複雑な計画なら `opus`。`tools` は必要最小限のみ列挙する。`user-invocable` はユーザーが直接呼ぶスキルのみ `true`、`argument-hint` は引数を受け取る場合のみ書く。
+`name` はディレクトリ名と一致させる（kebab-case）。`description` はトリガー語（「〜して」「〜スキル」等）を含め 1〜3 文で書く。`model` は判定・生成なら `sonnet`、機械的・集計なら `haiku`、複雑な計画なら `opus`。`tools` は必要最小限のみ列挙する。`user-invocable` は必須（`check-skill-structure.sh` が検査・値は `true` / `false` のみ）で、ユーザーが直接呼ぶスキルは `true`、内部専用は `false` を書く。`argument-hint` は引数を受け取る場合のみ書く。
 
 ### Step 3: 本文の作成
 
