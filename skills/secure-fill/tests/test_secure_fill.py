@@ -21,6 +21,8 @@ class OriginTest(unittest.TestCase):
         self.assertEqual(sf.normalize_origin("https://example.com:8443"), "https://example.com:8443")
         self.assertEqual(sf.normalize_origin("http://127.0.0.1:8000/a"), "http://127.0.0.1:8000")
         self.assertEqual(sf.normalize_origin("http://[::1]:9000"), "http://[::1]:9000")
+        self.assertEqual(sf.normalize_origin("http://[0:0:0:0:0:0:0:1]:9000"), "http://[::1]:9000")
+        self.assertEqual(sf.normalize_origin("https://[2001:DB8:0:0::1]"), "https://[2001:db8::1]")
         self.assertEqual(sf.normalize_origin("https://xn--r8jz45g.example"), "https://xn--r8jz45g.example")
         with self.assertRaises(sf.SecureFillError):
             sf.normalize_origin("https://\u4f8b\u3048.example")

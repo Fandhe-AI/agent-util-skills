@@ -102,7 +102,8 @@ secure-fill fill example-login --cdp http://127.0.0.1:9222 --target https://logi
 - パスワードは `input[type=password]` にだけ入れる。見つかった欄から入れ、ID だけ・TOTP だけのページでもよい。
 - ページの origin はブラウザの `securityOrigin` だけで判定する。sandbox 付きのページなど opaque origin のページには入れない。
 - 登録の無い任意の値（カードの名義）の欄には触れない。
-- 戻り値は `{"filled": N, "origin": "...", "identifier_filled": true|false}` だけ。`N` が 0 なら終了コード 1。
+- 戻り値は `{"filled": N, "origin": "...", "identifier_filled": true|false, "fields": [...]}` だけ（`fields` は実際に入れた欄の名前。値は含まない）。`N` が 0 なら終了コード 1。カードは番号の欄に入らなければ終了コード 1。ログインは ID だけ・TOTP だけの段でも成功になるので、パスワードまで入ったかは `fields` で確かめてから報告する。
+- 大きさのある欄でも、見えない欄（`hidden`・`inert`・`aria-hidden` の中、`visibility`・`opacity` で隠れた欄）には入れない。
 
 ### Step 4: 送信する
 

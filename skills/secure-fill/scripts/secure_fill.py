@@ -114,6 +114,11 @@ def normalize_origin(url):
         # ブラウザの securityOrigin は Punycode。ここで変換すると IDNA の版の違い（ß→ss など）で
         # 別のドメインを保存しうるため、変換せず拒否する
         raise SecureFillError("国際化ドメインは Punycode（xn--…）で指定する（ブラウザの location.origin の値を使う）", 2)
+    try:
+        # IPv6 はブラウザの origin と同じ圧縮表記にそろえる（[0:0:0:0:0:0:0:1] → [::1]）
+        host = ipaddress.ip_address(host).compressed
+    except ValueError:
+        pass
     if scheme == "https":
         default = 443
     elif scheme == "http" and is_loopback_host(host):
@@ -613,9 +618,29 @@ def fillable(page, node_id, field):
         return False
     try:
         quad = page.send("DOM.getBoxModel", {"nodeId": node_id})["model"]
+        if not (quad.get("width", 0) > 0 and quad.get("height", 0) > 0):
+            return False
+        obj = page.send("DOM.resolveNode", {"nodeId": node_id})["object"]["objectId"]
+        res = page.send("Runtime.callFunctionOn", {
+            "objectId": obj, "functionDeclaration": VISIBLE_JS, "returnByValue": True})
     except CDPError:
         return False
-    return quad.get("width", 0) > 0 and quad.get("height", 0) > 0
+    return res.get("result", {}).get("value") is True
+
+
+# 大きさのある欄でも、見えない欄（honeypot・閉じたダイアログの複製フォーム）には入れない。
+# 祖先の hidden・inert・aria-hidden と、CSS の visibility・opacity（祖先を含む）を確かめる。
+VISIBLE_JS = """function() {
+  if (this.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
+  if (typeof this.checkVisibility === 'function') {
+    return this.checkVisibility({checkOpacity: true, checkVisibilityCSS: true});
+  }
+  for (let el = this; el; el = el.parentElement) {
+    const s = getComputedStyle(el);
+    if (s.display === 'none' || s.visibility !== 'visible' || parseFloat(s.opacity) === 0) return false;
+  }
+  return true;
+}"""
 
 
 def find_field(page, root, field, selector):
@@ -716,21 +741,25 @@ def cmd_fill(args):
             if entry["kind"] == "card":
                 confirm_card(label, entry["last4"], origin)
             data = decrypt_entry(load_key(conn, args), entry)
-            filled, identifier_filled = 0, False
+            filled_fields = []
             for field, node_id in plan:
                 value = field_value(field, data, entry, page, node_id)
                 if not value:
                     continue  # 登録の無い任意の値（カードの名義）は欄に触れない
                 if insert(page, node_id, value, expected):
-                    filled += 1
-                    identifier_filled = identifier_filled or field == "identifier"
+                    filled_fields.append(field)
             data.clear()
         finally:
             cdp.close()
     finally:
         conn.close()
-    emit({"filled": filled, "origin": origin, "identifier_filled": identifier_filled})
-    return 0 if filled else 1
+    emit({"filled": len(filled_fields), "origin": origin,
+          "identifier_filled": "identifier" in filled_fields, "fields": filled_fields})
+    # ログインは ID だけ・TOTP だけの段もあるので 1 欄で成功とする（fields で判断する）。
+    # カードは番号が入らなければ失敗にする
+    if entry["kind"] == "card" and "number" not in filled_fields:
+        return 1
+    return 0 if filled_fields else 1
 
 
 def plan_fields(page, root, entry, args):
