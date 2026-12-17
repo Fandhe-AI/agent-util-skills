@@ -636,10 +636,12 @@ VISIBLE_JS = """function() {
   if (this.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
   if (typeof this.checkVisibility === 'function' &&
       !this.checkVisibility({checkOpacity: true, checkVisibilityCSS: true})) return false;
-  // checkVisibility の有無にかかわらず、祖先の display・visibility・opacity も自分で確かめる
+  // checkVisibility の有無にかかわらず自分でも確かめる。visibility は継承されるので欄自身の計算値だけを見る
+  // （親が hidden でも子が visible なら見える）。display と opacity は祖先まで辿る
+  if (getComputedStyle(this).visibility !== 'visible') return false;
   for (let el = this; el; el = el.parentElement) {
     const s = getComputedStyle(el);
-    if (s.display === 'none' || s.visibility !== 'visible' || parseFloat(s.opacity) === 0) return false;
+    if (s.display === 'none' || parseFloat(s.opacity) === 0) return false;
   }
   return true;
 }"""
@@ -740,6 +742,8 @@ def cmd_fill(args):
             plan = plan_fields(page, root, entry, args)
             if not plan:
                 raise SecureFillError("入力できる欄が見つからない")
+            if entry["kind"] == "card" and not any(field == "number" for field, _ in plan):
+                raise SecureFillError("カード番号の欄が見つからない（ほかの欄にも入れない）")
             if entry["kind"] == "card":
                 confirm_card(label, entry["last4"], origin)
             data = decrypt_entry(load_key(conn, args), entry)
@@ -752,6 +756,7 @@ def cmd_fill(args):
                     filled_fields.append(field)
                 else:
                     failed = True
+                    break  # 1 欄でも入らなければ残りの欄には入れない
             data.clear()
         finally:
             cdp.close()
