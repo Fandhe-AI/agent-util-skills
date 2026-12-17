@@ -634,9 +634,9 @@ def fillable(page, node_id, field):
 # 祖先の hidden・inert・aria-hidden と、CSS の visibility・opacity（祖先を含む）を確かめる。
 VISIBLE_JS = """function() {
   if (this.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
-  if (typeof this.checkVisibility === 'function') {
-    return this.checkVisibility({checkOpacity: true, checkVisibilityCSS: true});
-  }
+  if (typeof this.checkVisibility === 'function' &&
+      !this.checkVisibility({checkOpacity: true, checkVisibilityCSS: true})) return false;
+  // checkVisibility の有無にかかわらず、祖先の display・visibility・opacity も自分で確かめる
   for (let el = this; el; el = el.parentElement) {
     const s = getComputedStyle(el);
     if (s.display === 'none' || s.visibility !== 'visible' || parseFloat(s.opacity) === 0) return false;
