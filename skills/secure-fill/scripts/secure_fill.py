@@ -110,6 +110,10 @@ def normalize_origin(url):
     host = (parts.hostname or "").lower()
     if not host or parts.username or parts.password:
         raise SecureFillError("origin の形式が正しくない（ホストが無い・認証情報を含む）", 2)
+    if not host.isascii():
+        # ブラウザの securityOrigin は Punycode。ここで変換すると IDNA の版の違い（ß→ss など）で
+        # 別のドメインを保存しうるため、変換せず拒否する
+        raise SecureFillError("国際化ドメインは Punycode（xn--…）で指定する（ブラウザの location.origin の値を使う）", 2)
     if scheme == "https":
         default = 443
     elif scheme == "http" and is_loopback_host(host):

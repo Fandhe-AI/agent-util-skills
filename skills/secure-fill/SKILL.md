@@ -46,7 +46,7 @@ secure-fill add card personal-card --origin https://shop.example.com
 ```
 
 - パスワード・TOTP の secret（Base32）・カード番号・有効期限（MM/YY）・CVC・名義は、隠し入力で尋ねられる。stdin がパイプなら、この順に 1 行ずつ読む（パスワード管理ツールの出力をパイプで流す用途）。パスフレーズ方式で `--passphrase-stdin` を付けたときは、1 行目がパスフレーズで、2 行目から値になる。
-- `--origin` は `https://host[:port]` に正規化して保存する。http は loopback（`localhost`・`127.0.0.1`・`::1`）だけ。
+- `--origin` は `https://host[:port]` に正規化して保存する。http は loopback（`localhost`・`127.0.0.1`・`::1`）だけ。国際化ドメインは Punycode（`xn--…`）で渡す（Unicode のホスト名は拒否する。ブラウザの `location.origin` の値を使う）。
 - 同じラベルを置き換えるときは `--replace`。
 - `--origin` はログインもカードも必須。カードを別の店で使うときは、店ごとに別のラベルで登録する。
 
