@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """secure_fill.py の純粋関数の回帰テスト（標準ライブラリだけで動く）。
 
-CI（ci.yml の skill-tests ジョブ）で `python3 -I -B -m unittest discover` により実行される。
+上流（Fandhe-AI/agent-util-skills）の CI（ci.yml の skill-tests ジョブ）で `python3 -I -B -m unittest discover` により実行される。
 cryptography・websockets を要する処理（暗号化・CDP）はここでは扱わない。値はすべて公開のテスト値。
 """
 import os

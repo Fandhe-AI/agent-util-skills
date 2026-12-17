@@ -695,6 +695,8 @@ def cmd_fill(args):
         if not wanted:
             raise SecureFillError("origin の無い登録は使えない（--origin を付けて --replace で登録し直す）", 2)
         ws_url, direct = resolve_cdp(args.cdp, args.allow_remote_cdp)
+        if direct and args.target:
+            raise SecureFillError("タブの ws://…/devtools/page/<id> を渡したときは --target を使えない（どちらか一方にする）", 2)
         cdp = CDP(ws_url)
         try:
             session = None if direct else choose_target(cdp, args.target, wanted)

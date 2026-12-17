@@ -97,7 +97,7 @@ secure-fill fill example-2fa --cdp http://127.0.0.1:9222 --totp          # TOTP 
 secure-fill fill example-login --cdp http://127.0.0.1:9222 --target https://login.example.com/signin
 ```
 
-- タブは、`--target`（タブの id か URL の前方一致）が無ければ、登録の origin と同じ origin のタブが 1 つだけのときに選ぶ。
+- タブは、`--target`（タブの id か URL の前方一致）が無ければ、登録の origin と同じ origin のタブが 1 つだけのときに選ぶ。タブの `ws://…/devtools/page/<id>` を `--cdp` に渡したときはそのタブに決まるので、`--target` を付けるとエラーにする。
 - 欄はセレクタ（`--selector-identifier`・`--selector-password`・`--selector-totp`・`--selector-number`・`--selector-exp`・`--selector-exp-month`・`--selector-exp-year`・`--selector-cvc`・`--selector-name`）で指定できる。省略すると `autocomplete` 属性・`type`・`name`/`id` から推定する。
 - パスワードは `input[type=password]` にだけ入れる。見つかった欄から入れ、ID だけ・TOTP だけのページでもよい。
 - ページの origin はブラウザの `securityOrigin` だけで判定する。sandbox 付きのページなど opaque origin のページには入れない。
