@@ -14,6 +14,30 @@ sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
 import secure_fill as sf  # noqa: E402
 
 
+class CheckPlanTest(unittest.TestCase):
+    def test_card_without_number_stops_before_confirm(self):
+        with self.assertRaises(sf.SecureFillError):
+            sf.check_plan("card", [("exp", 1), ("cvc", 2)])
+        sf.check_plan("card", [("number", 1), ("cvc", 2)])
+
+    def test_empty_plan(self):
+        for kind in ("login", "card"):
+            with self.assertRaises(sf.SecureFillError):
+                sf.check_plan(kind, [])
+        sf.check_plan("login", [("identifier", 1)])  # ID だけの段は通す
+
+
+class VisibleJsTest(unittest.TestCase):
+    """VISIBLE_JS が弾く条件の契約（ブラウザでの判定はここでは実行できない）。"""
+
+    def test_conditions(self):
+        js = sf.VISIBLE_JS
+        for part in ("[hidden]", "[inert]", '[aria-hidden="true"]', "checkOpacity: true",
+                     "checkVisibilityCSS: true", "visibility !== 'visible'", "parentElement",
+                     "display === 'none'", "parseFloat(s.opacity) === 0"):
+            self.assertIn(part, js)
+
+
 class FillExitCodeTest(unittest.TestCase):
     def test_login(self):
         self.assertEqual(sf.fill_exit_code("login", ["identifier", "password"], False), 0)

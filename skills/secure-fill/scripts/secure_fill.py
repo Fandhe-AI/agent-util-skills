@@ -740,10 +740,7 @@ def cmd_fill(args):
                 raise SecureFillError(f"ページの origin（{origin}）が期待する origin と一致しない。入力しない")
             root = page.send("DOM.getDocument", {"depth": 0})["root"]["nodeId"]
             plan = plan_fields(page, root, entry, args)
-            if not plan:
-                raise SecureFillError("入力できる欄が見つからない")
-            if entry["kind"] == "card" and not any(field == "number" for field, _ in plan):
-                raise SecureFillError("カード番号の欄が見つからない（ほかの欄にも入れない）")
+            check_plan(entry["kind"], plan)
             if entry["kind"] == "card":
                 confirm_card(label, entry["last4"], origin)
             data = decrypt_entry(load_key(conn, args), entry)
@@ -764,6 +761,14 @@ def cmd_fill(args):
         conn.close()
     emit({"filled": len(filled_fields), "origin": origin, "identifier_filled": "identifier" in filled_fields})
     return fill_exit_code(entry["kind"], filled_fields, failed)
+
+
+def check_plan(kind, plan):
+    """入力の前（カードの確認・復号の前）に止める条件。欄が 1 つも無い・カードで番号の欄が無いときはエラー。"""
+    if not plan:
+        raise SecureFillError("入力できる欄が見つからない")
+    if kind == "card" and not any(field == "number" for field, _ in plan):
+        raise SecureFillError("カード番号の欄が見つからない（ほかの欄にも入れない）")
 
 
 def fill_exit_code(kind, filled_fields, failed):
