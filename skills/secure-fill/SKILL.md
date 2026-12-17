@@ -13,7 +13,7 @@ argument-hint: "fill <label> --cdp http://127.0.0.1:<port> [--target <url>] [--t
 
 # secure-fill
 
-組み込みの保管庫（vault）を持たないエージェントのために、ログイン情報とカードを手元の暗号化 DB に置き、ラベルとブラウザの CDP エンドポイントだけでフォームへ入力する。値はエージェントの会話・コマンドの引数・出力に出ない。
+組み込みの保管庫（vault）を持たないエージェントのために、ログイン情報とカードを手元の暗号化 DB に置き、ラベルとブラウザの CDP エンドポイントだけでフォームへ入力する。値はエージェントの会話・コマンドの引数・出力に出ない。ここでいう値は、パスワード・TOTP の secret・カードの番号・有効期限・CVC・名義のこと。識別子（ID・メールアドレス）は値に含めず、`--identifier` の引数で受け取り、平文のメタデータとして保存して `list` にも出す（秘匿が要るものを識別子にしない）。
 
 - 実体: `scripts/secure_fill.py`（Python 3。依存は `scripts/requirements.txt` の cryptography と websockets だけ）
 - 守れること・守れないこと: [references/threat-model.md](references/threat-model.md)
