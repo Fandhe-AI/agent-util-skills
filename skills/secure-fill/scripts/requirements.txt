@@ -1,3 +1,5 @@
 # secure_fill.py の依存（venv に入れる: python3 -m pip install -r requirements.txt）
-cryptography>=42
-websockets>=13
+# 上限は動作を確かめた版の次のメジャー（2026-12-17 に cryptography 51.0.1・websockets 17.4 で add・list・fill を確認）。
+# 上限を上げるときは、新しい版で add・list・fill を確かめてから上げる
+cryptography>=42,<52
+websockets>=13,<18
