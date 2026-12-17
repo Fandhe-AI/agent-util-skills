@@ -114,6 +114,11 @@ def normalize_origin(url):
         # ブラウザの securityOrigin は Punycode。ここで変換すると IDNA の版の違い（ß→ss など）で
         # 別のドメインを保存しうるため、変換せず拒否する
         raise SecureFillError("国際化ドメインは Punycode（xn--…）で指定する（ブラウザの location.origin の値を使う）", 2)
+    try:
+        # IPv6 はブラウザの origin と同じ圧縮表記にそろえる（[0:0:0:0:0:0:0:1] → [::1]）
+        host = ipaddress.ip_address(host).compressed
+    except ValueError:
+        pass
     if scheme == "https":
         default = 443
     elif scheme == "http" and is_loopback_host(host):
@@ -613,9 +618,33 @@ def fillable(page, node_id, field):
         return False
     try:
         quad = page.send("DOM.getBoxModel", {"nodeId": node_id})["model"]
+        if not (quad.get("width", 0) > 0 and quad.get("height", 0) > 0):
+            return False
+        obj = page.send("DOM.resolveNode", {"nodeId": node_id}).get("object", {}).get("objectId")
+        if not obj:
+            return False
+        res = page.send("Runtime.callFunctionOn", {
+            "objectId": obj, "functionDeclaration": VISIBLE_JS, "returnByValue": True})
     except CDPError:
         return False
-    return quad.get("width", 0) > 0 and quad.get("height", 0) > 0
+    return res.get("result", {}).get("value") is True
+
+
+# 大きさのある欄でも、見えない欄（honeypot・閉じたダイアログの複製フォーム）には入れない。
+# 祖先の hidden・inert・aria-hidden と、CSS の visibility・opacity（祖先を含む）を確かめる。
+VISIBLE_JS = """function() {
+  if (this.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
+  if (typeof this.checkVisibility === 'function' &&
+      !this.checkVisibility({checkOpacity: true, checkVisibilityCSS: true})) return false;
+  // checkVisibility の有無にかかわらず自分でも確かめる。visibility は継承されるので欄自身の計算値だけを見る
+  // （親が hidden でも子が visible なら見える）。display と opacity は祖先まで辿る
+  if (getComputedStyle(this).visibility !== 'visible') return false;
+  for (let el = this; el; el = el.parentElement) {
+    const s = getComputedStyle(el);
+    if (s.display === 'none' || parseFloat(s.opacity) === 0) return false;
+  }
+  return true;
+}"""
 
 
 def find_field(page, root, field, selector):
@@ -711,26 +740,47 @@ def cmd_fill(args):
                 raise SecureFillError(f"ページの origin（{origin}）が期待する origin と一致しない。入力しない")
             root = page.send("DOM.getDocument", {"depth": 0})["root"]["nodeId"]
             plan = plan_fields(page, root, entry, args)
-            if not plan:
-                raise SecureFillError("入力できる欄が見つからない")
+            check_plan(entry["kind"], plan)
             if entry["kind"] == "card":
                 confirm_card(label, entry["last4"], origin)
             data = decrypt_entry(load_key(conn, args), entry)
-            filled, identifier_filled = 0, False
+            filled_fields, failed = [], False
             for field, node_id in plan:
                 value = field_value(field, data, entry, page, node_id)
                 if not value:
                     continue  # 登録の無い任意の値（カードの名義）は欄に触れない
                 if insert(page, node_id, value, expected):
-                    filled += 1
-                    identifier_filled = identifier_filled or field == "identifier"
+                    filled_fields.append(field)
+                else:
+                    failed = True
+                    break  # 1 欄でも入らなければ残りの欄には入れない
             data.clear()
         finally:
             cdp.close()
     finally:
         conn.close()
-    emit({"filled": filled, "origin": origin, "identifier_filled": identifier_filled})
-    return 0 if filled else 1
+    emit({"filled": len(filled_fields), "origin": origin, "identifier_filled": "identifier" in filled_fields})
+    return fill_exit_code(entry["kind"], filled_fields, failed)
+
+
+def check_plan(kind, plan):
+    """入力の前（カードの確認・復号の前）に止める条件。欄が 1 つも無い・カードで番号の欄が無いときはエラー。"""
+    if not plan:
+        raise SecureFillError("入力できる欄が見つからない")
+    if kind == "card" and not any(field == "number" for field, _ in plan):
+        raise SecureFillError("カード番号の欄が見つからない（ほかの欄にも入れない）")
+
+
+def fill_exit_code(kind, filled_fields, failed):
+    """fill の終了コード。見つけた欄に入らなかった・1 欄も入らない・カードの番号が入らないときは 1。
+
+    ログインは ID だけ・TOTP だけの段もあるので、ページに無い欄は失敗に数えない。
+    """
+    if failed or not filled_fields:
+        return 1
+    if kind == "card" and "number" not in filled_fields:
+        return 1
+    return 0
 
 
 def plan_fields(page, root, entry, args):

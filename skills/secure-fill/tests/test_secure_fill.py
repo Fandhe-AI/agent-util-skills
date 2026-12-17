@@ -14,6 +14,43 @@ sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
 import secure_fill as sf  # noqa: E402
 
 
+class CheckPlanTest(unittest.TestCase):
+    def test_card_without_number_stops_before_confirm(self):
+        with self.assertRaises(sf.SecureFillError):
+            sf.check_plan("card", [("exp", 1), ("cvc", 2)])
+        sf.check_plan("card", [("number", 1), ("cvc", 2)])
+
+    def test_empty_plan(self):
+        for kind in ("login", "card"):
+            with self.assertRaises(sf.SecureFillError):
+                sf.check_plan(kind, [])
+        sf.check_plan("login", [("identifier", 1)])  # ID だけの段は通す
+
+
+class VisibleJsTest(unittest.TestCase):
+    """VISIBLE_JS が弾く条件の契約（ブラウザでの判定はここでは実行できない）。"""
+
+    def test_conditions(self):
+        js = sf.VISIBLE_JS
+        for part in ("[hidden]", "[inert]", '[aria-hidden="true"]', "checkOpacity: true",
+                     "checkVisibilityCSS: true", "visibility !== 'visible'", "parentElement",
+                     "display === 'none'", "parseFloat(s.opacity) === 0"):
+            self.assertIn(part, js)
+
+
+class FillExitCodeTest(unittest.TestCase):
+    def test_login(self):
+        self.assertEqual(sf.fill_exit_code("login", ["identifier", "password"], False), 0)
+        self.assertEqual(sf.fill_exit_code("login", ["identifier"], False), 0)  # ID だけの段
+        self.assertEqual(sf.fill_exit_code("login", ["identifier"], True), 1)  # 見つけた欄に入らない
+        self.assertEqual(sf.fill_exit_code("login", [], False), 1)
+
+    def test_card(self):
+        self.assertEqual(sf.fill_exit_code("card", ["number", "exp", "cvc"], False), 0)
+        self.assertEqual(sf.fill_exit_code("card", ["exp", "cvc"], False), 1)  # 番号が入らない
+        self.assertEqual(sf.fill_exit_code("card", ["number"], True), 1)
+
+
 class OriginTest(unittest.TestCase):
     def test_normalize(self):
         self.assertEqual(sf.normalize_origin("https://Example.com/login?x=1"), "https://example.com")
@@ -21,6 +58,8 @@ class OriginTest(unittest.TestCase):
         self.assertEqual(sf.normalize_origin("https://example.com:8443"), "https://example.com:8443")
         self.assertEqual(sf.normalize_origin("http://127.0.0.1:8000/a"), "http://127.0.0.1:8000")
         self.assertEqual(sf.normalize_origin("http://[::1]:9000"), "http://[::1]:9000")
+        self.assertEqual(sf.normalize_origin("http://[0:0:0:0:0:0:0:1]:9000"), "http://[::1]:9000")
+        self.assertEqual(sf.normalize_origin("https://[2001:DB8:0:0::1]"), "https://[2001:db8::1]")
         self.assertEqual(sf.normalize_origin("https://xn--r8jz45g.example"), "https://xn--r8jz45g.example")
         with self.assertRaises(sf.SecureFillError):
             sf.normalize_origin("https://\u4f8b\u3048.example")
