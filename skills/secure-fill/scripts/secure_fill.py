@@ -620,7 +620,9 @@ def fillable(page, node_id, field):
         quad = page.send("DOM.getBoxModel", {"nodeId": node_id})["model"]
         if not (quad.get("width", 0) > 0 and quad.get("height", 0) > 0):
             return False
-        obj = page.send("DOM.resolveNode", {"nodeId": node_id})["object"]["objectId"]
+        obj = page.send("DOM.resolveNode", {"nodeId": node_id}).get("object", {}).get("objectId")
+        if not obj:
+            return False
         res = page.send("Runtime.callFunctionOn", {
             "objectId": obj, "functionDeclaration": VISIBLE_JS, "returnByValue": True})
     except CDPError:
@@ -741,25 +743,34 @@ def cmd_fill(args):
             if entry["kind"] == "card":
                 confirm_card(label, entry["last4"], origin)
             data = decrypt_entry(load_key(conn, args), entry)
-            filled_fields = []
+            filled_fields, failed = [], False
             for field, node_id in plan:
                 value = field_value(field, data, entry, page, node_id)
                 if not value:
                     continue  # 登録の無い任意の値（カードの名義）は欄に触れない
                 if insert(page, node_id, value, expected):
                     filled_fields.append(field)
+                else:
+                    failed = True
             data.clear()
         finally:
             cdp.close()
     finally:
         conn.close()
-    emit({"filled": len(filled_fields), "origin": origin,
-          "identifier_filled": "identifier" in filled_fields, "fields": filled_fields})
-    # ログインは ID だけ・TOTP だけの段もあるので 1 欄で成功とする（fields で判断する）。
-    # カードは番号が入らなければ失敗にする
-    if entry["kind"] == "card" and "number" not in filled_fields:
+    emit({"filled": len(filled_fields), "origin": origin, "identifier_filled": "identifier" in filled_fields})
+    return fill_exit_code(entry["kind"], filled_fields, failed)
+
+
+def fill_exit_code(kind, filled_fields, failed):
+    """fill の終了コード。見つけた欄に入らなかった・1 欄も入らない・カードの番号が入らないときは 1。
+
+    ログインは ID だけ・TOTP だけの段もあるので、ページに無い欄は失敗に数えない。
+    """
+    if failed or not filled_fields:
         return 1
-    return 0 if filled_fields else 1
+    if kind == "card" and "number" not in filled_fields:
+        return 1
+    return 0
 
 
 def plan_fields(page, root, entry, args):

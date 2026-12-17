@@ -14,6 +14,19 @@ sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
 import secure_fill as sf  # noqa: E402
 
 
+class FillExitCodeTest(unittest.TestCase):
+    def test_login(self):
+        self.assertEqual(sf.fill_exit_code("login", ["identifier", "password"], False), 0)
+        self.assertEqual(sf.fill_exit_code("login", ["identifier"], False), 0)  # ID だけの段
+        self.assertEqual(sf.fill_exit_code("login", ["identifier"], True), 1)  # 見つけた欄に入らない
+        self.assertEqual(sf.fill_exit_code("login", [], False), 1)
+
+    def test_card(self):
+        self.assertEqual(sf.fill_exit_code("card", ["number", "exp", "cvc"], False), 0)
+        self.assertEqual(sf.fill_exit_code("card", ["exp", "cvc"], False), 1)  # 番号が入らない
+        self.assertEqual(sf.fill_exit_code("card", ["number"], True), 1)
+
+
 class OriginTest(unittest.TestCase):
     def test_normalize(self):
         self.assertEqual(sf.normalize_origin("https://Example.com/login?x=1"), "https://example.com")
