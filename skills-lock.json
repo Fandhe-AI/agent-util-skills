@@ -55,6 +55,12 @@
       "skillPath": "skills/create-pr/SKILL.md",
       "computedHash": "5ae8ce5679092699a475e398e9e92d6987c5b96ece71b452ddaed8a3d54a3744"
     },
+    "dev-principles": {
+      "source": "Fandhe-AI/agent-cli-skills",
+      "sourceType": "github",
+      "skillPath": "skills/dev-principles/SKILL.md",
+      "computedHash": "db2cf7ae80360dedb3ee2402f1d86e16e8239d86d6c229d2e0c669059805f203"
+    },
     "github-docs": {
       "source": "Fandhe-AI/agent-reference-skills",
       "sourceType": "github",
@@ -102,6 +108,12 @@
       "sourceType": "github",
       "skillPath": "skills/init-claude/SKILL.md",
       "computedHash": "f1ef490a1cf6f23b95e6aac5a8521bf7e125769fd112d4cd63d5b68e3afe78af"
+    },
+    "manage-worktrees": {
+      "source": "Fandhe-AI/agent-cli-skills",
+      "sourceType": "github",
+      "skillPath": "skills/manage-worktrees/SKILL.md",
+      "computedHash": "2713b3dd53e3bb31bed78fc290c67cffa820b2c809a45ea3624ffec646a64d06"
     },
     "meta-muse-code": {
       "source": "Fandhe-AI/agent-reference-skills",

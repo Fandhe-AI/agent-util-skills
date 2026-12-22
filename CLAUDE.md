@@ -42,7 +42,7 @@ skills/                               -- 本リポジトリが上流ソースと
     references/                       -- threat-model.md（守れること・守れないこと・運用の注意）
     scripts/                          -- secure_fill.py（add / list / rm / fill。暗号化保管・CDP で値を設定）、requirements.txt
     tests/                            -- test_secure_fill.py（回帰テスト。標準ライブラリのみ）
-.agents/skills/                       -- vendored スキル 31 件（消費専用・npx skills update で同期・直接編集しない。一覧は Current Skills）
+.agents/skills/                       -- vendored スキル 33 件（消費専用・npx skills update で同期・直接編集しない。一覧は Current Skills）
 skills-lock.json                      -- vendored スキルの source・skillPath・computedHash 台帳
 .claude/
   agents/
@@ -80,6 +80,7 @@ skills-lock.json                      -- vendored スキルの source・skillPat
     ruleset-policy.md                 -- ブランチ ruleset 方針（strict=false・integration_id 束縛・一括更新後の検証）
     github-actions.md                 -- GitHub Actions のキャッシュ方針（保存は main だけ・ルートの lockfile だけをハッシュ）
     context-budget.md                 -- context 予算規約（サイズ上限）
+    worktree.md                       -- worktree 運用規約
   workflows/
     implement-issue-tree.js           -- symlink: ../skills/implement-issue-tree/scripts/implement-issue-tree.js
   skills/                             -- skills/ と .agents/skills/ へのシンボリックリンク集約
@@ -168,6 +169,7 @@ main の役割は **対話・計画・委譲・報告** に徹する。token を
 | `tool-neutral-skills.md` | skill-author / skill-reviewer / `skills/` を編集する全作業 | 6 ツール中立の書き方（委譲・確認と承認・引数・sandbox 節・同梱スクリプトは `SKILL_DIR` から実行）。`check-tool-neutral.sh --strict` による静的検査 |
 | `github-actions.md` | `.github/workflows/` を変更する作業 / `skills/` の lockfile を変更する作業 | GitHub Actions のキャッシュ方針（保存は main への push だけ・ルートの lockfile だけをハッシュ） |
 | `context-budget.md` | `skills/`・`.claude/`・CLAUDE.md を編集する全作業 | context 予算（SKILL.md・references 各 30 KB、CLAUDE.md 20 KB、paths 無し rules 合計 30 KB、agents 5 KB 目安） |
+| `worktree.md` | worktree を作成・削除・棚卸しする全作業 | 作業前に必ず読む（`paths:` 付き。置き場は `_/worktrees/`、操作は `manage-worktrees`） |
 
 ## Current Skills
 
@@ -183,12 +185,14 @@ create-skill, create-agent
 
 ### vendored スキル（消費専用・.agents/skills/ に配置。編集は上流リポジトリで行う）
 
-- **Fandhe-AI/agent-cli-skills 由来（24件）**: comment-code, contribute-skill, create-commit, create-issue, create-issue-tree, create-plan, create-pr, implement-issue, implement-issue-tree, implement-review, implement-review-pr, init-claude, project-add-items, project-archive-done, project-create-issues, project-init, project-sync-issues, project-update-items, project-view-status, setup-repo-guards, sync-skills-lock, update-claude, update-docs, update-issue-tree
+- **Fandhe-AI/agent-cli-skills 由来（26件）**: comment-code, contribute-skill, create-commit, create-issue, create-issue-tree, create-plan, create-pr, dev-principles, implement-issue, implement-issue-tree, implement-review, implement-review-pr, init-claude, manage-worktrees, project-add-items, project-archive-done, project-create-issues, project-init, project-sync-issues, project-update-items, project-view-status, setup-repo-guards, sync-skills-lock, update-claude, update-docs, update-issue-tree
 - **Fandhe-AI/agent-reference-skills 由来（7件）**: github-docs, anthropic-claude-code, anthropic-claude-code-extend, openai-codex, hermes-agent, google-gemini-cli, meta-muse-code
 
 vendored スキルは `.github/workflows/update-external.yml` の日次同期で更新される。手元で改修した vendored スキルを upstream へ反映する場合は `contribute-skill` を使う。
 
 ## Conventions
+
+- 開発原則: 設計・実装・レビュー・デバッグで判断に迷ったら、`dev-principles` の索引から場面に合う原則を選び、`references/<群>.md` の該当節だけを読む（本書と rules の規約が優先）
 
 ### Conventional Commits
 
@@ -225,19 +229,6 @@ description: <one-line description>
 ---
 ```
 
-## Adding a New Skill
+## Adding a New Skill / Agent
 
-1. `create-skill` スキルを呼び出す（scaffold・symlink・update-docs まで自動化）。
-   または手動で行う場合:
-   1. `skills/<name>/SKILL.md` を作成（frontmatter + 手順）
-   2. `.claude/skills/<name>` にシンボリックリンクを作成:
-      `ln -s ../../skills/<name> .claude/skills/<name>`
-   3. `update-docs` スキルで CLAUDE.md のスキル一覧・構成を更新
-
-## Adding a New Agent
-
-1. `create-agent` スキルを呼び出す（dotclaude-via-temp 準拠で scaffold）。
-   または手動で行う場合:
-   1. `_/dotclaude/agents/<category>/<name>.md` に frontmatter + 手順を作成
-   2. `mv` で `.claude/agents/<category>/<name>.md` に移動
-   3. `update-docs` スキルで CLAUDE.md の Sub-agents 一覧を更新
+スキルは `create-skill`、エージェントは `create-agent` を呼び出す。手動の手順は [docs/repo-structure-details.md](docs/repo-structure-details.md) の末尾。

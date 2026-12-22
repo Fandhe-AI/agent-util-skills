@@ -39,11 +39,11 @@ skills/                               -- 本リポジトリが上流ソースと
     scripts/                          -- secure_fill.py（add / list / rm / fill。SQLite + AES-GCM・鍵は keychain / Secret Service / passphrase・CDP で origin 確認後に検証済みの欄へ値を設定）、requirements.txt（cryptography・websockets）
     tests/                            -- test_secure_fill.py（origin 正規化・カード番号・有効期限・TOTP・ラベル・CDP 宛先の回帰テスト。標準ライブラリのみ）
 .agents/skills/                       -- vendored スキル（消費専用。npx skills update で同期・直接編集しない）
-  comment-code/ contribute-skill/ create-commit/ create-issue/ create-issue-tree/ create-plan/ create-pr/
-  implement-issue/ implement-issue-tree/ implement-review/ implement-review-pr/ init-claude/
+  comment-code/ contribute-skill/ create-commit/ create-issue/ create-issue-tree/ create-plan/ create-pr/ dev-principles/
+  implement-issue/ implement-issue-tree/ implement-review/ implement-review-pr/ init-claude/ manage-worktrees/
   project-add-items/ project-archive-done/ project-create-issues/ project-init/
   project-sync-issues/ project-update-items/ project-view-status/ setup-repo-guards/ sync-skills-lock/
-  update-claude/ update-docs/ update-issue-tree/     -- Fandhe-AI/agent-cli-skills から日次同期（24件）
+  update-claude/ update-docs/ update-issue-tree/     -- Fandhe-AI/agent-cli-skills から日次同期（26件）
   anthropic-claude-code/ anthropic-claude-code-extend/ github-docs/
   openai-codex/ hermes-agent/ google-gemini-cli/ meta-muse-code/
                                        -- Fandhe-AI/agent-reference-skills から日次同期（7件）
@@ -76,3 +76,24 @@ skills-lock.json                      -- vendored スキルの source・skillPat
 | `ruleset-policy.md` | setup-repo-guards / implement-issue-tree / ruleset を変更する全作業 | ブランチ ruleset 方針（`strict_required_status_checks_policy` は必ず false・required check の `integration_id` 束縛・条件付きチェックを required にしない・一括更新後の 3 軸 + classic BP 検証） |
 | `tool-neutral-skills.md` | skill-author / skill-reviewer / `skills/` を編集する全作業 | 6 ツール（Claude Code / Codex / OpenCode / Hermes Agent / Gemini CLI / Muse Code）中立の書き方（委譲・確認と承認・引数・sandbox 節・同梱スクリプトは読み込んだ SKILL.md の場所〔`SKILL_DIR`〕から実行）。`.github/scripts/check-tool-neutral.sh --strict` による静的検査 |
 | `github-actions.md` | `.github/workflows/` を変更する作業 / `skills/` の lockfile を変更する作業 | GitHub Actions のキャッシュ方針（容量上限と課金の前提・効果測定・保存は main への push だけ・ルートの lockfile だけをハッシュ・PR チェックリスト・配布物の lockfile が利用側のキャッシュキーに与える影響） |
+
+## スキル・エージェントを手動で足す手順（全文）
+
+`CLAUDE.md` から原文のまま移した。
+
+### Adding a New Skill
+
+1. `create-skill` スキルを呼び出す（scaffold・symlink・update-docs まで自動化）。
+   または手動で行う場合:
+   1. `skills/<name>/SKILL.md` を作成（frontmatter + 手順）
+   2. `.claude/skills/<name>` にシンボリックリンクを作成:
+      `ln -s ../../skills/<name> .claude/skills/<name>`
+   3. `update-docs` スキルで CLAUDE.md のスキル一覧・構成を更新
+
+### Adding a New Agent
+
+1. `create-agent` スキルを呼び出す（dotclaude-via-temp 準拠で scaffold）。
+   または手動で行う場合:
+   1. `_/dotclaude/agents/<category>/<name>.md` に frontmatter + 手順を作成
+   2. `mv` で `.claude/agents/<category>/<name>.md` に移動
+   3. `update-docs` スキルで CLAUDE.md の Sub-agents 一覧を更新
