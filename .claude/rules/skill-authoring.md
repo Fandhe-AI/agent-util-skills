@@ -114,7 +114,7 @@ description の書き方の詳細は `./description-style.md` を参照する。
   - 悪い例: `description: 変更をコミット # 詳細は create-commit`
   - 良い例: `description: "変更をコミット # 詳細は create-commit"`
   - 参考: コミット e83e1bb（YAML description 内の `#` をコメント扱いから保護）
-- `:` の後にスペース+テキストが続く場合も語順変更で回避する（詳細は `./description-style.md`）
+- 1 行形式の値で `:` の後にスペースが続く場合はクォートで囲む（`>` の中は不要。詳細は `./description-style.md`）
 
 ### reference 型スキルの書式
 
