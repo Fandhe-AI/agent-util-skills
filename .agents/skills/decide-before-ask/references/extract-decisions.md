@@ -72,15 +72,32 @@ node "${SCRIPT}"
 |------|------|
 | `files` | `read` / `skipped`（前回から変化なし）/ `remaining`（上限で残った）/ `unreadable` |
 | `candidates` | `added` / `duplicate` と、追加分のうち `sessionOnly` / `withheld` / `unknownScope` / `uncategorized` |
-| `unknown` | 解釈できなかった数。`json` / `shape` / `question` / `answer` / `timestamp` / `frontmatter` / `description` / `noQuestion`（質問ツールの呼び出しが無かった Codex のログのファイル数）/ `asyncQuestion`（回答との対応が残らない Codex の非同期の質問の呼び出し数）/ `compressed`（この Node では展開できない `.zst` のファイル数）/ `sqlite`（この Node で `node:sqlite` が使えないか DB を URL で開けない（22.15.0 / 23.10.0 より前）か URL のクエリが SQLite へ渡らず飛ばした OpenCode の DB の数）/ `schema`（必要な表・列が無い OpenCode の DB の数） |
+| `unknown` | 解釈できなかった数。`json` / `shape` / `question` / `answer` / `timestamp` / `frontmatter` / `description` / `noQuestion`（質問ツールの呼び出しが無かった Codex のログのファイル数）/ `asyncQuestion`（回答との対応が残らない Codex の非同期の質問の呼び出し数）/ `compressed`（この Node では展開できない `.zst` のファイル数）/ `sqlite`（この Node で `node:sqlite` が使えないか DB を URL で開けない（22.15.0 / 23.10.0 より前）か URL のクエリが SQLite へ渡らず飛ばした OpenCode の DB の数）/ `schema`（必要な表・列が無い OpenCode の DB の数）/ `oversize`（「入力の大きさの上限」を超えた行・ファイル・DB の値の数） |
 
 | 終了コード | 状況 |
 |-----------|------|
 | 0 | 成功 |
 | 2 | 引数・環境変数の誤り（`--codex-root`・`--opencode-db` の空文字を含む） |
-| 3 | `git` を実行できない、置き場のファイルの破損・通常ファイル以外、マスクの自己テストの失敗、root を読めない、ロックを取れない、`--codex-root` にログのディレクトリが無い、Codex のホームを確認できない、`--opencode-db` が無いか通常ファイルでない、OpenCode の DB を確認できない、その他の失敗 |
+| 3 | `git` を実行できない、置き場のファイルの破損・通常ファイル以外・大きさの上限超え（書いた後に超える場合を含む）、マスクの自己テストの失敗、root を読めない、ロックを取れない、`--codex-root` にログのディレクトリが無い、Codex のホームを確認できない、`--opencode-db` が無いか通常ファイルでない、OpenCode の DB を確認できない、その他の失敗 |
 
-終了コード 3 のうち、`git` を実行できない場合、置き場の破損、自己テストの失敗、ロックを取れない場合では何も書かない。
+終了コード 3 のうち、`git` を実行できない場合、置き場の破損と上限超え、自己テストの失敗、ロックを取れない場合では何も書かない。
+
+## 入力の大きさの上限
+
+正本は `scripts/lib/limits.mjs`。読む前か読みながら止め、超えた入力は「読めなかった」として扱う。`MiB` は 1,048,576 バイト。
+
+| 対象 | 上限 | 超えたとき |
+|------|------|-----------|
+| Claude Code のログの 1 行 | 64 MiB | その行だけを `unknown.oversize` に数え、続きを読む。位置は進む（改行の無い末尾は進めない） |
+| Codex のログの 1 行 | 64 MiB | ファイル全体を読まない（作業場所の行が欠けると、別のリポジトリの範囲が付き得る） |
+| `.zst` の展開後の総量 | 1 GiB | ファイル全体を読まない |
+| memory 1 件 | 1 MiB | そのファイルを読まない |
+| OpenCode の DB の 1 つの値（`data`・`directory`） | 64 MiB | `data` はその行を `unknown.oversize` に数える。`directory` は範囲を `unknown` にする |
+| OpenCode の DB の、読む対象の行数と値の合計 | 200,000 行・512 MiB | DB 全体を読まない |
+| `records.jsonl`・`candidates.jsonl`・`state.json` の各ファイル | 64 MiB | 終了コード 3 で、何も書かない。参照と確認も終了コード 3（記録なしにはしない） |
+
+- ファイル全体を読まなかった場合は、`files.unreadable` と `unknown.oversize` の両方に数え、`state.json` に位置を記録せず、`--limit-files` の枠も使わない
+- 置き場のファイルは、書いた後に上限を超える内容も書かない。`candidates.jsonl` が上限に達したら、他の処理が動いていないことを利用者が確かめ、不要な行を利用者が消す（消した候補は、元のログが変われば再び追加され得る）
 
 ## 候補の形式
 
@@ -88,31 +105,41 @@ node "${SCRIPT}"
 
 | キー | 値 |
 |------|----|
-| `id` | 質問は `q-`、memory は `m-` と SHA-256 の先頭 24 桁。元は、質問が結果の id と質問の番号、memory が project・ファイル名・マスク後で切る前の `description`（秘密情報を検出したら空） |
+| `id` | 質問は `q-`、memory は `m-` と SHA-256 の先頭 24 桁。元は、質問が結果の id と質問の番号、memory が project・ファイル名・マスク後の `description` の全文（秘密情報を検出したら空） |
 | `category` | `record-format.md` の類型のどれか。決められなければ `null` |
 | `header` | 質問の見出し。memory と伏せた場合は `null` |
 | `decision` | 「見出し: 選んだ選択肢」。memory は `description`。写せない場合は `null` |
-| `withheld` | `freeform`（自由記述）/ `secret`（秘密情報を検出）/ `null` |
+| `truncated` | 文が上限を超えて持てなかったら `true`。それ以外は `false`。この欄の無い行は旧版の抽出（200 文字で切っていた） |
+| `withheld` | `freeform`（自由記述）/ `secret`（秘密情報を検出）/ `too-long`（上限超え）/ `null` |
 | `scope` | `repo:<owner/repo>` か `unknown`。`org:` と `global` は作らない |
 | `source` | `question-answer` / `memory` |
 | `decidedAt` | 質問は結果の行の日時。memory は `metadata.modified`、無ければ mtime |
 | `expiresAt` | `sessionOnly` なら `decidedAt` と同じ値（そのまま有効にしても期限切れ）。それ以外は `null` |
 | `status` | 抽出時は `candidate`。`confirm-decisions.mjs reject` で見送ると `rejected` |
 | `sessionOnly` | セッション限りと読めるか |
+| `question` | 確認用のマスク済みの質問文。500 文字を超える分は省いて `…` を付ける。memory と秘密情報を検出した場合は `null`。欄の無い行は旧版 |
+| `questionWithheld` | 質問文に秘密情報を検出したら `secret`、他は `null` |
+| `hasNote` | 回答にメモがあったか。欄の無い質問の行は旧版で、有無が分からない |
+| `note` / `noteWithheld` | 確認用のマスク済みのメモ（500 文字まで）。回答が label に合わない（`freeform`）場合は持たない。秘密情報を検出したら `note` は `null`、`noteWithheld` は `secret` |
+| `descriptions` | 選んだ選択肢の「label: 説明」の配列（確認用。マスク済みで、1 件 500 文字を超える分は省いて `…` を付ける）。説明が無い場合と memory は `[]`。欄の無い行は旧版（抽出し直しても足されない） |
+| `descriptionsWithheld` | 説明のどれかに秘密情報を検出したら `secret`（`descriptions` は `[]`）、他は `null` |
 | `evidence` | `project`・`sessionId`・`file`（memory のファイル名）・`line`。該当しないものは `null`（Codex の候補は `project` が `null`、OpenCode の候補は `project` と `line` が `null`） |
 
-候補の確認と有効化は `confirm-decisions.mjs`（`record-format.md`）。`category: null` と `decision: null` の候補は有効にできず、`scope: "unknown"` の候補は `--scope` が要る。
+候補の確認と有効化は `confirm-decisions.mjs`（`record-format.md`）。質問への回答の候補は、有効にするときに判断文（`--decision`）の指定が要る。`category: null` と `decision: null` の候補は有効にできず、`scope: "unknown"` の候補は `--scope` が要る。
 
 ## 書き出す範囲
 
-- 質問文・選択肢の説明・`preview`・メモ（`annotations` の `notes`）・自由記述・memory の本文は書かない。質問文、選ばれた選択肢の説明、メモは、類型とセッション限りの判定にだけ使う。`notes` は実ログで未確認
+- 質問文、メモ（`annotations` の `notes`、Codex の `user_note`）、選んだ選択肢の説明は、マスクして確認用の `question`・`note`・`descriptions` にだけ書く（`decision` には入れない）。選んでいない選択肢の説明・`preview`・自由記述・memory の本文は書かない。質問文、選ばれた選択肢の説明、メモは、類型とセッション限りの判定に使う。`notes` は実ログで未確認
 - 回答は label と照合する。単一選択は完全一致、複数選択は `, ` でつないだ label の列への分け方がちょうど 1 通りのときだけ採る（OpenCode の複数選択は回答の配列を使い、分け直さない）。それ以外は `freeform`
-- 書く文は、制御文字と書式文字を除いて空白を畳み、マスクしてから 200 文字で切る
+- 書く文は、制御文字と書式文字を除いて空白を畳み、マスクする。切り詰めない（末尾の例外や禁止条件が消えるため）。2,000 文字（コードポイント）を超える文は持たない（`decision` は `null`、長すぎる見出しも `null`）
 
 ## マスク
 
 - 規則は `create-commit` のシークレット検出（Step 2 (a)）の高信頼パターンと代入形に合わせる。プレースホルダは除外しない
 - `sk-` は直前が英数字のものを対象にしない（`task-…` などの語で文全体を伏せないため）。この点は `create-commit` の規則より検出範囲が狭い
+- 上に加えて、接頭辞で分かる各サービスのトークン、認証ヘッダ（`Authorization`・`Bearer`）、一般則（接頭辞 + `_` `-` `.` + 英大文字・英小文字・数字がすべて混ざる英数字 20 文字以上）を検出する（正本は `scripts/lib/mask.mjs`）。一般則は CamelCase と数字を含む長いファイル名なども伏せる（伏せすぎる側へ倒す）。OpenCode の形の `sessionId`（`ses_` と英数字）は一般則だけを外し、他の検査は掛ける
+- 保存済みの文は、`confirm-decisions.mjs list`・`apply` と `lookup-decision.mjs` でも同じ検査を掛ける（保存したファイルは書き換えない）
+- 代入形は `SECRET_KEY` のように後ろに語が続く鍵名、`x-api-key`、コマンドの引数（`--password 値`）、日本語の地の文（「パスワードは 値」）、全角の区切りを含む。接続 URL はユーザー名が空の形も含む
 - 秘密情報を検出した文は全体を伏せる。メールアドレスは `[メールアドレス]` に置き換える。`evidence` の名前にも同じ検査を掛ける
 - 実行のたびに、置き場に触る前に偽のサンプルで自己テストする。失敗したら何も書かない
 - **パターン照合は網羅的ではない。** 候補を確認するときは、秘密情報が残っていないかも見る
@@ -126,6 +153,7 @@ node "${SCRIPT}"
   - 除外: 指示語の直後が、長く続く対象の名詞のとき。リポジトリ・リポ・プロジェクト・組織・スキル・規約・ルール・方針・種類・類型、repo・repository・project・org・organization・skill・rule・policy（複数形を含む）・kind of・type of。日本語の指示語の後に英語の名詞が来る形も同じ。「ルールセット」「リポート」のように別の語が続く形は除外しない
   - 指示代名詞の「これ」「それ」「あれ」もセッション限り。除くのは「これからは」「これからも」「これまで通り・どおり」「これまでも」「それぞれ」「あれば」だけ
   - 除外の名詞があっても、同じ文に別のセッション限りの表現（別の指示語や下の語）があれば検出する
+- 質問への回答は、質問文・見出し・全選択肢の label と説明・回答・メモのどれかが特定の対象を指せばセッション限りにする: `#番号`、PR・Issue・コミットの URL、「PR 12」「Issue 12」の形、コミットの sha（数字と英字が混ざる 7〜40 桁の 16 進）、「当該」「上記」「同 PR」「同じブランチ」等。memory には当てない
 - 指示語が無くても、次の形はセッション限りにする
   - 「本」「当」が付く PR・セッション・会話・タスク・ラン・作業
   - 「PR」「セッション」「会話」「タスク」「ラン」「作業」の後の「限り・中だけ・中のみ」、session only・session-only・for the session
