@@ -12,7 +12,7 @@
 | [repo-structure-details.md](repo-structure-details.md) | CLAUDE.md の Repository Structure の詳細原本（スクリプト・テストの契約・vendored 一覧） |
 | [context-budget.md](context-budget.md) | context 予算規約（`.claude/rules/context-budget.md`）の根拠・予算ごとの実測・現状の超過・測り方 |
 | [agents/](agents/) | agent の本文から移した報告書式（`skill-reviewer/`・`security-auditor/` の `report-format.md`）。agent 本文が「いつ読むか」を指す。常時ロードされない |
-| [rules/](rules/) | `.claude/rules/` から移した規約の詳細（`security/`: OWASP の表・秘密情報の検出コマンド・コマンドインジェクションの例・SSRF の禁止アドレス・フック回避禁止〔`hook-bypass.md`〕、`ruleset-policy/`: strict の理由・補償策の実測記録・一括更新後の検証手順）。常時ロードされない |
+| [rules/](rules/) | `.claude/rules/` から移した規約の詳細（`security/`: OWASP の表・秘密情報の検出コマンド・コマンドインジェクションの例・SSRF の禁止アドレス・フック回避禁止〔`hook-bypass.md`〕、`ruleset-policy/`: strict の理由・補償策の実測記録・一括更新後の検証手順、`verification/`: 完了宣言の例と関連ルール）。常時ロードされない |
 
 ## ガード検証
 
