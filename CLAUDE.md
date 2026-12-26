@@ -97,14 +97,14 @@ skills-lock.json                      -- vendored スキルの source・skillPat
   settings.json                       -- SessionStart hook（リマインダー）・PostToolUse hook（.sh 編集時 shellcheck）
 .github/
   workflows/                          -- ci.yml（structure・skill-tests・lint-docs）・ai-review.yml・update-external.yml（日次同期）・main-red-notify.yml
-  scripts/                            -- check-skill-structure.sh・check-tool-neutral.sh（6 ツール中立の静的検査）・test_*.py
+  scripts/                            -- check-skill-structure.sh・check-tool-neutral.sh（6 ツール中立の静的検査）・check_skill_description.py・test_*.py
   tool-neutral-exclude.txt            -- 静的検査から外すスキル名（既定は空）
 docs/
   README.md                           -- docs/ の索引
   skill-network-requirements.md       -- 各スキルのネットワーク・sandbox 実行要件
   repo-structure-details.md           -- Repository Structure の詳細（スクリプト・テストの契約・vendored 一覧）
   context-budget.md                   -- context 予算の根拠と現状
-  rules/                              -- .claude/rules から移した詳細（security・ruleset-policy）
+  rules/                              -- .claude/rules から移した詳細（security・ruleset-policy・verification）
 AGENTS.md                             -- ai-review が参照するレビュー観点集
 ```
 

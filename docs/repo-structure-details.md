@@ -62,6 +62,8 @@ skills-lock.json                      -- vendored スキルの source・skillPat
   scripts/
     check-skill-structure.sh          -- SKILL.md frontmatter（name/description/user-invocable）・skills-lock.json 検証
     check-tool-neutral.sh             -- 6 ツール中立の静的検査（検出語・sandbox 節・cwd 相対の同梱スクリプトパス。--strict で違反があれば exit 1）
+    check_skill_description.py        -- description の上限と frontmatter の検査（設定は同じ場所の skill-description-config.json。5 リポジトリ共通版）
+    test_check_skill_description.py   -- 上の自己テスト
     test_check_tool_neutral.py        -- check-tool-neutral.sh の回帰テスト（標準ライブラリの unittest・SKILL_DIR 正規形のフェンスも実行）
     test_check_skill_structure.py     -- check-skill-structure.sh の回帰テスト（大きな frontmatter でキーを誤って無いと判定しないこと）
   tool-neutral-exclude.txt            -- 静的検査から外すスキル名（既定は空）
