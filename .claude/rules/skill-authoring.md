@@ -110,11 +110,11 @@ sandbox を無効にする」と書く。最小権限の原則に基づき、隔
 description の書き方の詳細は `./description-style.md` を参照する。
 ここでは最重要の YAML 落とし穴のみ記載する。
 
-- `description:` 値に `#` を含める場合は**必ずクォートで囲む**（YAML コメント扱いを防ぐ）
+- 1 行形式の `description:` に `#` を含める場合は**必ずクォートで囲む**（YAML コメント扱いを防ぐ。`>` ブロックスカラーの中の `#` は本文として残るためクォート不要）
   - 悪い例: `description: 変更をコミット # 詳細は create-commit`
   - 良い例: `description: "変更をコミット # 詳細は create-commit"`
   - 参考: コミット e83e1bb（YAML description 内の `#` をコメント扱いから保護）
-- `:` の後にスペース+テキストが続く場合も語順変更で回避する（詳細は `./description-style.md`）
+- 1 行形式の値で `:` の後にスペースが続く場合はクォートで囲む（`>` の中は不要。詳細は `./description-style.md`）
 
 ### reference 型スキルの書式
 
