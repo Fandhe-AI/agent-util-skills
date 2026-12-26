@@ -97,7 +97,7 @@ skills-lock.json                      -- vendored スキルの source・skillPat
   settings.json                       -- SessionStart hook（リマインダー）・PostToolUse hook（.sh 編集時 shellcheck）
 .github/
   workflows/                          -- ci.yml（structure・skill-tests・lint-docs）・ai-review.yml・update-external.yml（日次同期）・main-red-notify.yml
-  scripts/                            -- check-skill-structure.sh・check-tool-neutral.sh（6 ツール中立の静的検査）・test_*.py
+  scripts/                            -- check-skill-structure.sh・check-tool-neutral.sh（6 ツール中立の静的検査）・check_skill_description.py・test_*.py
   tool-neutral-exclude.txt            -- 静的検査から外すスキル名（既定は空）
 docs/
   README.md                           -- docs/ の索引
