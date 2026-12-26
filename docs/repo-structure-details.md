@@ -39,11 +39,11 @@ skills/                               -- 本リポジトリが上流ソースと
     scripts/                          -- secure_fill.py（add / list / rm / fill。SQLite + AES-GCM・鍵は keychain / Secret Service / passphrase・CDP で origin 確認後に検証済みの欄へ値を設定）、requirements.txt（cryptography・websockets）
     tests/                            -- test_secure_fill.py（origin 正規化・カード番号・有効期限・TOTP・ラベル・CDP 宛先の回帰テスト。標準ライブラリのみ）
 .agents/skills/                       -- vendored スキル（消費専用。npx skills update で同期・直接編集しない）
-  comment-code/ contribute-skill/ create-commit/ create-issue/ create-issue-tree/ create-plan/ create-pr/ dev-principles/
+  comment-code/ contribute-skill/ create-commit/ create-issue/ create-issue-tree/ create-plan/ create-pr/ decide-before-ask/ dev-principles/
   implement-issue/ implement-issue-tree/ implement-review/ implement-review-pr/ init-claude/ manage-worktrees/
   project-add-items/ project-archive-done/ project-create-issues/ project-init/
   project-sync-issues/ project-update-items/ project-view-status/ setup-repo-guards/ sync-skills-lock/
-  update-claude/ update-docs/ update-issue-tree/     -- Fandhe-AI/agent-cli-skills から日次同期（26件）
+  update-claude/ update-docs/ update-issue-tree/     -- Fandhe-AI/agent-cli-skills から日次同期（27件）
   anthropic-claude-code/ anthropic-claude-code-extend/ github-docs/
   openai-codex/ hermes-agent/ google-gemini-cli/ meta-muse-code/
                                        -- Fandhe-AI/agent-reference-skills から日次同期（7件）
