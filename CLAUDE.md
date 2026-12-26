@@ -42,7 +42,7 @@ skills/                               -- 本リポジトリが上流ソースと
     references/                       -- threat-model.md（守れること・守れないこと・運用の注意）
     scripts/                          -- secure_fill.py（add / list / rm / fill。暗号化保管・CDP で値を設定）、requirements.txt
     tests/                            -- test_secure_fill.py（回帰テスト。標準ライブラリのみ）
-.agents/skills/                       -- vendored スキル 33 件（消費専用・npx skills update で同期・直接編集しない。一覧は Current Skills）
+.agents/skills/                       -- vendored スキル 34 件（消費専用・npx skills update で同期・直接編集しない。一覧は Current Skills）
 skills-lock.json                      -- vendored スキルの source・skillPath・computedHash 台帳
 .claude/
   agents/
@@ -185,7 +185,7 @@ create-skill, create-agent
 
 ### vendored スキル（消費専用・.agents/skills/ に配置。編集は上流リポジトリで行う）
 
-- **Fandhe-AI/agent-cli-skills 由来（26件）**: comment-code, contribute-skill, create-commit, create-issue, create-issue-tree, create-plan, create-pr, dev-principles, implement-issue, implement-issue-tree, implement-review, implement-review-pr, init-claude, manage-worktrees, project-add-items, project-archive-done, project-create-issues, project-init, project-sync-issues, project-update-items, project-view-status, setup-repo-guards, sync-skills-lock, update-claude, update-docs, update-issue-tree
+- **Fandhe-AI/agent-cli-skills 由来（27件）**: 一覧は `docs/repo-structure-details.md`「skills/ と vendored スキルの詳細ツリー」（質問・確認の前の判定は `decide-before-ask`、開発原則は `dev-principles`、worktree は `manage-worktrees`）
 - **Fandhe-AI/agent-reference-skills 由来（7件）**: github-docs, anthropic-claude-code, anthropic-claude-code-extend, openai-codex, hermes-agent, google-gemini-cli, meta-muse-code
 
 vendored スキルは `.github/workflows/update-external.yml` の日次同期で更新される。手元で改修した vendored スキルを upstream へ反映する場合は `contribute-skill` を使う。
@@ -193,6 +193,7 @@ vendored スキルは `.github/workflows/update-external.yml` の日次同期で
 ## Conventions
 
 - 開発原則: 設計・実装・レビュー・デバッグで判断に迷ったら、`dev-principles` の索引から場面に合う原則を選び、`references/<群>.md` の該当節だけを読む（本書と rules の規約が優先）
+- 確認の前: ユーザーに質問・確認する前に `decide-before-ask` の手順で判定し、判断記録と判断軸で決まるものは決めて報告する（計画承認・安全上の確認・手順や規約が定める確認は省かない）
 
 ### Conventional Commits
 
